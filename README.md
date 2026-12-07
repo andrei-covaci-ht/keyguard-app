@@ -1,140 +1,64 @@
-# Keyguard
+# Personal Keyguard fork
 
-[![Crowdin](https://badges.crowdin.net/keyguard/localized.svg)](https://crowdin.com/project/keyguard)
+This repository is a personal-use fork of [Keyguard by Artem Chepurnyi](https://github.com/AChep/keyguard-app). It is a client for Bitwarden-compatible servers (including a self-hosted Vaultwarden) and KeePass/KDBX databases. It is not affiliated with Bitwarden, Inc. Keep upstream attribution. Upstream store listings, hosted services, and releases are not releases of this fork.
 
-Keyguard is a third-party client for the [Bitwarden® platform](https://bitwarden.com/) and [KeePass](https://keepass.info/) (KDBX) files. It autofills your logins, supports passkeys, works offline, and runs a Watchtower that finds leaked and reused passwords and other issues. Read more in the [documentation](https://keyguard.dev/docs/).
+## Goals and priorities
 
-_Can be used with any Bitwarden® installation. This product is not associated with the Bitwarden project nor Bitwarden, Inc. Bitwarden® is a registered trademark of Bitwarden Inc._
+1. Build working, installable applications for Android phones, Wear OS, macOS Apple Silicon, Windows, and Linux. Preserve local vault security, unlock, autofill where supported, and data integrity.
+2. Make the applications work with our own Vaultwarden and synchronize vault changes across devices. Offline creation and editing must remain available, with changes synchronized safely after reconnection.
+3. Make the useful Keyguard Premium capabilities available consistently in this personal configuration: vault writes, two-way sync, and, when needed, multiple accounts. Do not make core use depend on upstream purchase systems or hosted relay services. This does not change any server-side Vaultwarden/Bitwarden entitlement.
+4. Preserve translations and useful Linux AppStream metadata while integrating compatible upstream improvements. Prefer features that work locally or with our own Vaultwarden; any additional self-hosted service must be an explicit choice.
+5. Remove and keep out application telemetry, analytics, and crash reporting. This is a required end state, but it is the last priority after working applications and reliable sync. Do not reintroduce Firebase Analytics or Crashlytics during upstream updates.
 
-<a href="https://play.google.com/store/apps/details?id=com.artemchep.keyguard">
-  <img alt="Get Keyguard on Google Play" vspace="20"
-       src="https://play.google.com/intl/en_us/badges/images/generic/en-play-badge.png" height="60" />
-</a>
+After the desktop apps and vault sync work, evaluate the upstream **Chrome-only** browser extension. It is optional and must not delay the core applications. The extension requires the matching desktop connector and native messaging; it is not a standalone vault client. No Chrome Web Store publication is planned.
 
-<a href="https://gh.artemchep.com/keyguard-repo-fdroid/repo">
-  <img src="https://github.com/AChep/keyguard-app/blob/master/artwork/badge_fdroid.png"
-       alt="Get Keyguard F-Droid repository"
-       vspace="20"
-       height="60" />
-</a>
+## Target platforms and current status
 
-<a href='https://flathub.org/apps/com.artemchep.keyguard'>
-    <img vspace="20" hspace="10" height="42" alt='Get it on Flathub' src='https://flathub.org/api/badge?locale=en'/>
-</a>
+| Target | Project module | Current fork status |
+| --- | --- | --- |
+| Android 17 phone | `androidApp` (`none` flavor) | Compile/target SDK 37 is configured and debug/signed release APK builds passed CI; device compatibility and Vaultwarden integration still need testing. |
+| Wear OS 5.0 | `wearApp` | Debug and signed release APK builds passed CI; OnePlus Watch 3 integration still needs testing. |
+| macOS Apple Silicon (M2) | `desktopApp` Compose Desktop | ARM64 DMG workflow exists, but its job was cancelled; packaging and application behavior are unverified. |
+| Windows 10 | `desktopApp` | Source target exists; this fork has no Windows CI artifact yet. |
+| Linux | `desktopApp` | Source target and Flatpak AppStream metadata exist; this fork has no Linux desktop CI artifact yet. |
+| Google Chrome on desktop | `browserExtension` + `desktopBrowserHost` after an upstream update | Optional future integration; absent from this fork's current 3.7.1 source. |
 
-#### Highlights
-- a beautiful rich and responsive **Material You** user interface;
-- a **[powerful](https://keyguard.dev/docs/search/)** and **fast search**;
-- a support for creating & using **[passkeys](https://keyguard.dev/docs/passkeys/)** - a modern alternative to passwords.
-- a [watchtower](https://keyguard.dev/docs/watchtower/) that finds items with **Pwned passwords**, **Vulnerable accounts**, **Reused passwords**, **Inactive two factor authentication**, **Inactive passkeys**, **Unsecure Websites** as well as **Duplicate**, **Incomplete** and **Expiring** items, and other;
-- **[multi-account support](https://keyguard.dev/docs/multi-account/)** 🌠 with secure login and two-factor authentication support;
-- add items 🌠 and sends _(Bitwarden, 🌠)_, modify 🌠, and view your vault **[offline](https://keyguard.dev/features/offline-access/)**;
-- automatically manage [vault backup repository](https://keyguard.dev/docs/backups/);
-- upload [attachments](https://keyguard.dev/features/attachments/) 🌠 to the vault;
-- view attachments in-app without saving them;
-- [unlock vault](https://keyguard.dev/docs/lock-and-unlock/) with a password, biometrics or a YubiKey;
-- **[export](https://keyguard.dev/features/data-export/) individual** or organization items, **including the attachments**; 
-- beautiful **Light**/**Dark** [theme](https://keyguard.dev/docs/appearance/);
-- a [generator](https://keyguard.dev/docs/generator/) with **SSH & GPG keys**, **[Email forwarders](https://keyguard.dev/docs/email-relays/)**, **[Custom wordlists](https://keyguard.dev/docs/generator/#custom-wordlists)** support, and many other features; 
-- a support for [shortcuts](https://keyguard.dev/docs/shortcuts/), [placeholders](https://keyguard.dev/docs/placeholders/) and [URL overrides](https://keyguard.dev/docs/url-overrides/);
-- a support for an [SSH agent](https://keyguard.dev/docs/ssh-agent/) - interacting with SSH-based services on Android and Desktop platform;
-- a support for a [GPG agent](https://keyguard.dev/docs/gpg-agent/) - interacting with GPG-based services on Android ([OpenKeychain-compatible](https://github.com/open-keychain/open-keychain) provider) and Desktop platform; GPG tools are available on all platforms;
-- a support for [Environments](https://keyguard.dev/docs/environments/) - store environment variables, such as API keys and database URLs on Desktop platforms;
-- a support for the [credential exchange](https://keyguard.dev/docs/credential-exchange/) protocol on Android;
-- a built-in [CLI and MCP server](https://keyguard.dev/docs/cli/);
-- a [smart conflict resolution](https://keyguard.dev/docs/sync-and-conflicts/);
-- and much more!
+These are **compatibility goals**, not a claim that every target has been validated. The current source version is 3.7.1. The upstream project has newer releases; integration into this fork requires regression checks, especially for sync, signing, telemetry, and packaging.
 
-🌠 _— requires a premium license: one-time or subscription._
+The upstream `none` Android flavor and Wear app already select a build-included Premium state. Our fork currently builds those variants; it has **not** rewritten the underlying Premium checks. Compose Desktop still uses a different entitlement path, so parity across desktop platforms is unfinished. Linked devices, introduced after this fork's base version, synchronizes **app settings**, not Vaultwarden vault items; it may require a separate self-hosted relay and is not part of core vault sync.
 
-#### Platforms
-Keyguard is written using Kotlin Multiplatform + Compose Multiplatform + native Rust modules. As of right now, Keyguard supports the following platforms:
+## Features retained from Keyguard
 
-- [Android](#android), including Wear OS;
-- [Linux](#linux);
-- [Windows](#windows);
-- [macOS](#macos).
+The codebase retains these upstream capabilities:
 
-> [!NOTE]
-> There are currently no Keyguard browser extension nor an iOS app, please beware of downloading similar named apps as I'm not affiliated with those in any way.
+- An encrypted local vault with Bitwarden/Vaultwarden and KeePass/KDBX accounts, expressive search, filters, and multi-account views.
+- Offline reading and, where entitlement allows, writing; queued changes, two-way account sync, and conflict resolution.
+- Android autofill, passkeys where supported, Watchtower, backups, export, attachment upload and preview, and bulk vault actions.
+- Password, passphrase, SSH/GPG key, and email-alias generators; custom wordlists, shortcuts, placeholders, and URL overrides.
+- SSH/GPG agents and tools, desktop environments, credential exchange, CLI, and MCP integration where supported.
 
-#### Accounts
-Keyguard is focusing to provide a full support of the Bitwarden® platform, while the KeePass support is implemented through a prism of Bitwarden's features. 
-Read more about implementation details:
+Availability varies by platform, entitlement, server capabilities, and any optional external service selected by the user. The desktop and phone apps must be tested together before relying on cross-device behavior.
 
-- [Bitwarden](https://keyguard.dev/docs/bitwarden/self-hosted/), including the [custom-field conventions](https://keyguard.dev/docs/item-extras/) Keyguard adds on top;
-- [KeePass](https://keyguard.dev/docs/keepass/);
+## Preview
 
-#### Looks
+These are bundled upstream screenshots of the interface; they are not proof that the personal fork has been tested on every target device.
 
-|        |        |        |
-| :----: | :----: | :----: |
-| ![1](https://github.com/AChep/keyguard-app/blob/master/screenshots/phone/Screenshot_20250825_174631.png) | ![2](https://github.com/AChep/keyguard-app/blob/master/screenshots/phone/Screenshot_20250825_174459.png) | ![3](https://github.com/AChep/keyguard-app/blob/master/screenshots/phone/Screenshot_20250825_174520.png) | 
-| ![4](https://github.com/AChep/keyguard-app/blob/master/screenshots/phone/Screenshot_20250825_174547.png) | ![5](https://github.com/AChep/keyguard-app/blob/master/screenshots/phone/Screenshot_20250825_174558.png) | ![6](https://github.com/AChep/keyguard-app/blob/master/screenshots/phone/Screenshot_20250825_174612.png) |
+| Android | Wear OS | Linux desktop |
+| --- | --- | --- |
+| ![Vault on Android](screenshots/phone/Screenshot_20250825_174631.png) | ![Vault on Wear OS](screenshots/wear/vault_list.png) | ![Vault on Linux](screenshots/linux/home_default.png) |
 
-|        |
-| :----: |
-| ![](https://github.com/AChep/keyguard-app/blob/master/screenshots/tablet10/Screenshot_20250825_180106.png) |
+## Builds and installation
 
-|                                                                                         |                                                                                         |                                                                                             |
-|:---------------------------------------------------------------------------------------:|:---------------------------------------------------------------------------------------:|:-------------------------------------------------------------------------------------------:|
-| ![1](https://github.com/AChep/keyguard-app/blob/master/screenshots/wear/vault_list.png) | ![2](https://github.com/AChep/keyguard-app/blob/master/screenshots/wear/vault_info.png) | ![3](https://github.com/AChep/keyguard-app/blob/master/screenshots/wear/vault_info_2fa.png) | 
+See [docs/BUILDING.md](docs/BUILDING.md) for the existing GitHub Actions workflows, signing secrets, local prerequisites, and release procedure. Our CI currently builds Android and Wear; the release workflow additionally attempts an unsigned/not-notarized Apple Silicon DMG. It does **not** yet build Windows or Linux desktop installers. No Google Play, Microsoft Store, Flathub, or other store publication is configured for this fork.
 
-## Localisation
+The last attempted GitHub release did not produce all three artifacts. Do not treat Actions artifacts or upstream downloads as a completed release of this fork.
 
- [Help us to translate the app](https://crowdin.com/project/keyguard). Even a short glance is helpful. 
- If you do not see the language you want to translate to, do not hesitate to [open an issue](https://github.com/AChep/AcDisplay/issues/new) with a request to add it.
+## Translations and AppStream
 
- 
-## Install
+Keep the bundled translations in `common/src/commonMain/composeResources/` and run the relevant translation checks when resources change. Upstream translations are managed through [Keyguard's Crowdin project](https://crowdin.com/project/keyguard); using this fork does not require Crowdin or another localization service at runtime. Fork-specific text should be translated within this repository before claiming localization support.
 
-The app is available in multiple package repositories:
+Keep the Linux AppStream metadata at `desktopApp/flatpak/com.artemchep.keyguard.metainfo.xml` and validate it when Linux packaging or listings change. It currently carries upstream identifiers and links; do not present it as a published listing for this fork without review.
 
-### Android
-You can find the `.apk` binary on the [releases page](https://github.com/AChep/keyguard-app/releases/latest).
-- [Play Store](https://play.google.com/store/apps/details?id=com.artemchep.keyguard);
-- [F-Droid custom repo](https://gh.artemchep.com/keyguard-repo-fdroid/repo).
+## Origin and license
 
-### Linux
-You can find the `.flatpak` and `.AppImage` binaries on the [releases page](https://github.com/AChep/keyguard-app/releases/latest).
-- [Flathub](https://flathub.org/apps/com.artemchep.keyguard).
-
-##### [AUR](https://aur.archlinux.org/) Keyguard [package](https://aur.archlinux.org/packages/keyguard-bin)
-```sh
-yay -S keyguard-bin
-```
-
-### macOS
-You can find the `.dmg` binaries for Apple and Intel processors on the [releases page](https://github.com/AChep/keyguard-app/releases/latest).
-
-##### [Homebrew](https://brew.sh/) Keyguard [cask](https://formulae.brew.sh/cask/keyguard)
-```sh
-brew install --cask keyguard
-```
-
-### Windows
-You can find the `.msi` binary on the [releases page](https://github.com/AChep/keyguard-app/releases/latest).
-
-##### [Microsoft Store](https://apps.microsoft.com/detail/9NN4SMXJN5SF)
-Installs the MSIX package. It shares the vault with the `.msi` install, uninstall the `.msi` after switching.
-
-##### [Scoop](https://scoop.sh/) Keyguard [bucket](https://github.com/AChep/keyguard-repo-scoop)
-```pwsh
-scoop bucket add keyguard https://github.com/AChep/keyguard-repo-scoop
-scoop install keyguard/keyguard
-```
-
-##### [Scoop](https://scoop.sh/) Extras [bucket](https://github.com/ScoopInstaller/Extras)
-```pwsh
-scoop bucket add extras
-scoop install keyguard
-```
-
-##### [WinGet](https://aka.ms/getwinget)
-```pwsh
-winget install --id ArtemChepurnyi.Keyguard
-```
-
-## License
-
-The source code is available for **personal use** only.
+This fork retains the upstream project's attribution. It is intended for personal use.

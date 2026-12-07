@@ -1,7 +1,49 @@
 # Keyguard
 
-Keyguard is a multi-platform password manager that maintains a local encrypted vault
-and syncs it with other platforms: Bitwarden, KeePass (KDBX).
+This is a **personal-use fork** of upstream Keyguard. It maintains a local encrypted
+vault and connects to a self-hosted Vaultwarden (Bitwarden-compatible) server or
+KeePass/KDBX databases. Keep upstream attribution; do not treat
+upstream store listings, hosted services, or release artifacts as this fork's.
+
+## Fork goals, in priority order
+
+1. Working, installable apps and safe vault data on Android 17 phones, Wear OS 5.0
+   (including OnePlus Watch 3), macOS Apple Silicon/M2, Windows 10, and Linux.
+   These are targets, not claims of currently verified compatibility.
+2. Reliable vault synchronization between our devices through our own Vaultwarden,
+   including offline writes, reconnect, and conflict handling. Do not require
+   production Vaultwarden credentials in CI; test with the real server separately.
+3. Make useful Keyguard Premium capabilities work in this personal setup across
+   target platforms: writing and editing vault data, two-way sync, and multiple
+   accounts when needed. Distinguish application gates from server-side
+   Bitwarden/Vaultwarden entitlements. Do not assume changing UI labels unlocks
+   the underlying operations.
+4. Preserve translations and Linux AppStream metadata. Integrate upstream fixes
+   that work locally or with our own server. A new external or self-hosted service
+   is an explicit architectural choice, not a silent dependency.
+5. Keep application telemetry, analytics, and crash reporting out. This is a
+   required end state but the last implementation priority after functioning
+   apps and sync. Check dependency graphs and built artifacts after updates;
+   do not remove unrelated Google platform libraries just for their vendor name.
+
+After the desktop apps are reliable, consider the upstream **Google Chrome-only**
+extension. It needs a compatible desktop connector/native-messaging host and its
+own WebAssembly build. It is optional; do not add Firefox, Edge, Safari, store
+submission, or an external runtime service as part of this phase.
+
+Current baseline is 3.7.1. Android `none` and Wear already receive
+`Premium.INCLUDED` from upstream code; desktop does not. This is not a tested
+end-to-end unlock of every feature. The custom CI currently builds only Android
+and Wear, and the existing release workflow additionally attempts an Apple
+Silicon DMG. Windows/Linux installers and Chrome extension builds are future
+work. Read `docs/BUILDING.md` before changing build or signing steps.
+
+For upstream updates, start from a published stable tag, not an unreleased
+`master`. Compare toolchains, account encryption, Vaultwarden compatibility,
+offline behavior, and data-safety fixes before merging. Re-check the fork's
+signing, workflows, and telemetry removal after every integration. Google
+Drive, upstream hosted relay, and browser-store publishing are not prerequisites
+for our core apps; do not silently add those runtime service dependencies.
 
 ## Structure
 
@@ -14,13 +56,15 @@ _Rust is preferred over use of JNA for new code._
 ### Modules
 
 Main modules for different platforms:
-- `androidApp/` native target for Android;
-- `wearApp/` native target for Wear OS;
-- `desktopApp/` JVM target for desktop platforms: Linux, Windows and macOS;
-- `iosApp/` native target for iOS;
-- `macosApp/` native target for macOS.
+- `androidApp/` for Android phones;
+- `wearApp/` for Wear OS;
+- `desktopApp/` JVM/Compose Desktop target for Linux, Windows and macOS;
+- after upstream integration, `browserExtension/` and `desktopBrowserHost/`
+  for the optional Chrome extension.
 
-Apple specific modules: `appleApp/` the Kotlin bridge both Apple apps run on, and the producer of `KeyguardShared.xcframework`; `appleUi/` is the shared SwiftUI layer and `appleAutofill/` the shared AutoFill extension sources; `xcode/` is the shared Xcode infrastructure.
+Upstream also contains Apple-native and iOS modules. They are not current fork
+deliverables. Preserve shared-code compatibility when practical, but do not add
+their builds or deployment jobs without a request.
 
 The shared-module split is incremental:
 - `standard/presentation/` contains full-app state producers without Compose dependencies;
@@ -38,27 +82,41 @@ Integration modules implement projects that are useful for testing Keyguard. For
 it's a good idea to put a test implementation of Android Credential provider app that we
 can later use to test the Keyguard's own implementation.
 
-Server modules implement companion projects for Keyguard, such as a website for documentation or
-the implementation of the license server.
+Server modules include upstream companion services such as the documentation
+website and license server. The personal build must not depend on the upstream
+license service. Linked devices from newer upstream versions sync **app settings**,
+not Vaultwarden items; they may need a separate self-hosted relay and are not
+part of the required Vaultwarden sync path.
 
 ## Development
 
-Optimize for safe, incremental, reviewable changes. Keep edits tightly scoped to the user request, avoid feature creeping. Simpler solutions are usually better. Code re-use is important. Preserve existing architecture and naming patterns inside each feature area.
+Optimize for safe, incremental, reviewable changes. Keep edits tightly scoped to the user request. Simpler solutions are usually better. Code re-use is important. Preserve existing architecture and naming patterns inside each feature area.
 
 ### Check every surface
 
 The most common defect is a change that works on the path you tested and is missing everywhere else.
 Before starting the work, here's a minimal list to keep in mind:
 
-- **Platforms.** Features usually target all platforms, unless specified otherwise. A change should not accidentally break any other platform.
-- **Environments.** Platforms might also have multiple environments. For example the Linux Flatpak build might need specific handling of the Flatpak sandbox. The CI/CD environment might lack some tools this machine has.
+- **Platforms.** Check the target Android, Wear, macOS Apple Silicon, Windows,
+  and Linux paths affected by a change. Do not expand scope to other upstream
+  platforms automatically.
+- **Environments.** Linux Flatpak may need sandbox-specific handling. CI may
+  lack local tools. Keep platform-specific fallbacks explicit.
 - **Localization.** Do not hardcode strings. Do not overly avoid plurals. Use placeholders when needed.
-- **Docs.** The documentation at `server/web/` should stay up to date. Do not automatically add new sections or pages, unless specifically asked to do so. Only automatically fix the now outdated info.
+- **Docs.** Update this fork's `README.md` and `docs/BUILDING.md` when claims
+  or release steps change. Maintain `server/web/` only when editing that site;
+  do not copy upstream marketing claims into fork docs.
 - **Delivery.** Changes in the build process usually affect CI/CD scripts.
+  Keep routine push/PR checks on Linux and expensive macOS work release-only.
 
 ### Building
 
 Several builds often run on the same machine at once, so keep every build small and on shared settings:
+
+GitHub Actions is the normal build path. Do not install JDK, Android SDK/NDK,
+Rust, or signing tools on the user's machine for a routine release. Never print,
+commit, or upload `.release-secrets/`, keystores, passwords, or Vaultwarden
+credentials. Keep signing keys persistent; do not generate one per build.
 
 - **Scope.** Run the narrowest task that proves the change, e.g. `./gradlew :common:desktopTest --tests '...'`. Avoid root-level `build`, `check` and `assemble`.
 - **Settings.** Don't override memory or daemon settings: no `-Dorg.gradle.jvmargs`, `kotlin.daemon.jvmargs`, `kotlin.compiler.execution.strategy` or `org.gradle.daemon.registry.base`. Each override starts a daemon other builds can't reuse.
@@ -71,7 +129,7 @@ Run the checks relevant to the changed language, for each affected module:
 
 - **Kotlin:** `./gradlew :<module>:detekt` for static analysis, and `./gradlew :<module>:detektCustomRules` for Keyguard-specific rules;
 - **Rust:** Run `cargo fmt --all -- --check` and Clippy for the affected crate or workspace;
-- **Swift:** `xcode/scripts/lint-swift.sh` runs strict `swift format` checks; add `--fix` to format sources.
+- **Swift:** If an upstream merge changes Apple-native sources, `xcode/scripts/lint-swift.sh` runs strict `swift format` checks; add `--fix` to format sources.
 
 Run the checks relevant to the changed platform:
 
@@ -79,18 +137,27 @@ Run the checks relevant to the changed platform:
 
 ### Localization
 
-We only edit the base translations directly in the repo, as the localization of the app is managed
-by a Crowdin localization platform.
+Keep the bundled translations in `common/src/commonMain/composeResources/`.
+Upstream manages many translations through Crowdin, but this fork must not
+require that service at runtime. Edit base strings in the repo, retain
+localized resources, and run translation checks when resources change. Do not
+enable upstream synchronization workflows without reviewing their effects.
+
+### AppStream
+
+Preserve `desktopApp/flatpak/com.artemchep.keyguard.metainfo.xml` for Linux.
+Review identifiers, links and screenshots before any fork-specific package or
+listing; do not claim upstream store listings as this fork's. Validate metadata
+when Linux packaging changes.
 
 ### Documentation
 
-We have a website at `server/web/` that hosts documentation relevant to a user of Keyguard. The Keyguard's users are technical and do not want to read overly verbose text:
+The upstream website lives at `server/web/`. If that site is changed, its users
+need concise, factual documentation:
 - Say what it does, not how it feels.
 - Shorten or split dense sentences. Less is better.
 - Cut adverbs, or use a stronger verb.
 - Prefer simpler terms.
-
-Page types, sections, frontmatter and the full writing rules are in `server/web/CONTRIBUTING.md`; `pnpm lint:docs` checks them.
 
 ### High-level architecture
 
@@ -104,7 +171,7 @@ Platform entrypoints bootstrap DI and platform services:
 
 We use Koin with the compiler plugin. Apply `keyguard.koin` to modules that own DI wiring, group definitions into explicit modules per domain, and prefer the compiler DSL for constructor injection. Keep domain and presentation constructors free of Koin; resolve dependencies at composition boundaries. Vault-scoped definitions live in a typed scope that is created on unlock and closed on lock.
 
-Keep module holders as `val module = module { ... }` referenced directly from `modules(...)`/`includes(...)`, avoid runtime module loading and blanket `@Provided`, and treat `KOIN-W003` as a failed build. Only compiling an application root validates the full graph; the iOS root is covered by `IosKoinGraphTest` instead.
+Keep module holders as `val module = module { ... }` referenced directly from `modules(...)`/`includes(...)`, avoid runtime module loading and blanket `@Provided`, and treat `KOIN-W003` as a failed build. Only compiling an application root validates the full graph.
 
 #### Navigation + screens
 
