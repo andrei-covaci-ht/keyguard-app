@@ -26,10 +26,12 @@ upstream store listings, hosted services, or release artifacts as this fork's.
    apps and sync. Check dependency graphs and built artifacts after updates;
    do not remove unrelated Google platform libraries just for their vendor name.
 
-After the desktop apps are reliable, consider the upstream **Google Chrome-only**
-extension. It needs a compatible desktop connector/native-messaging host and its
-own WebAssembly build. It is optional; do not add Firefox, Edge, Safari, store
-submission, or an external runtime service as part of this phase.
+For Chrome, use the upstream extension from the Chrome Web Store: the release
+connector in `desktopBrowserHost` only accepts its store ID. Do not build or
+publish a fork extension, and do not add Firefox, Edge or Safari, without a
+request. After each upstream sync, check the connector still speaks the store
+extension's protocol. Decided: keep the upstream relay fallback for linked
+devices and the default-on update check (pointed at this fork's releases).
 
 Current baseline is 3.14.1 (upstream stable 3.14.0, tag r20261212, plus fork patches). Android `none`, Wear and Compose Desktop
 receive `Premium.INCLUDED` (desktop from upstream code, the rest from fork patches). This is not a tested

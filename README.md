@@ -21,11 +21,11 @@ After the desktop apps and vault sync work, evaluate the upstream **Chrome-only*
 | macOS Apple Silicon (M2) | `desktopApp` Compose Desktop | ARM64 DMG workflow exists, but its job was cancelled; packaging and application behavior are unverified. |
 | Windows 10 | `desktopApp` | Source target exists; this fork has no Windows CI artifact yet. |
 | Linux | `desktopApp` | Source target and Flatpak AppStream metadata exist; this fork has no Linux desktop CI artifact yet. |
-| Google Chrome on desktop | `browserExtension` + `desktopBrowserHost` | Source integrated with upstream 3.14.0; desktop builds bundle the connector. The fork does not build or publish the extension yet. Untested. |
+| Google Chrome on desktop | `browserExtension` + `desktopBrowserHost` | Install the upstream extension from the Chrome Web Store; the fork's desktop builds bundle the connector, which accepts that extension. The fork does not build its own. Untested. |
 
 These are **compatibility goals**, not a claim that every target has been validated. The current source version is 3.14.1: upstream stable 3.14.0 (tag `r20261212`) plus the fork's patches. Every upstream integration requires regression checks, especially for sync, signing, telemetry, and packaging.
 
-Android, Wear and Compose Desktop fall back to a build-included Premium state without a purchase. The fork has **not** rewritten the underlying Premium checks. Linked devices synchronizes **app settings**, not Vaultwarden vault items; it may require a separate self-hosted relay and is not part of core vault sync.
+Android, Wear and Compose Desktop fall back to a build-included Premium state without a purchase. The fork has **not** rewritten the underlying Premium checks. Linked devices synchronizes **app settings**, not Vaultwarden vault items, and is not part of core vault sync. It stays off until you create or join a link; with a blank relay URL it uses the upstream relay `wss://relay.keyguard.dev`. The app checks this fork's GitHub Releases for updates daily; turn it off in settings.
 
 ## Features retained from Keyguard
 
