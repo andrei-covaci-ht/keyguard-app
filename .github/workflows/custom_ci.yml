@@ -45,9 +45,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/verify_native_bundle.py android \
-            androidApp/build/outputs/apk/none/debug/*.apk \
-            wearApp/build/outputs/apk/none/debug/*.apk
+          python3 scripts/verify_native_bundle.py android androidApp/build/outputs/apk/none/debug/*.apk
+          python3 scripts/verify_native_bundle.py wear wearApp/build/outputs/apk/none/debug/*.apk
           ./gradlew --no-parallel \
             :androidApp:dependencies --configuration noneDebugRuntimeClasspath \
             > "$RUNNER_TEMP/android-dependencies.txt"

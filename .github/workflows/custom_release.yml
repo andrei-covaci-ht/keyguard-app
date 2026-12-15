@@ -210,7 +210,7 @@ jobs:
           apks=(wearApp/build/outputs/apk/none/release/*.apk)
           test "${#apks[@]}" -eq 1
           apk="${apks[0]}"
-          python3 scripts/verify_native_bundle.py android "$apk"
+          python3 scripts/verify_native_bundle.py wear "$apk"
           ./gradlew --no-parallel :wearApp:dependencies --configuration noneReleaseRuntimeClasspath > "$RUNNER_TEMP/wear-dependencies.txt"
           if grep -Eqi 'firebase-(analytics|crashlytics)|com\.google\.firebase:firebase-(analytics|crashlytics)' "$RUNNER_TEMP/wear-dependencies.txt"; then
             echo 'Firebase Analytics/Crashlytics found in the Wear runtime dependency graph.' >&2
