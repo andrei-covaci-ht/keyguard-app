@@ -78,6 +78,11 @@ publish job attaches `Keyguard-Android-<version>.apk`,
 `SHA256SUMS`. For a manual test, run `Custom release` and provide an existing
 `v*` tag as `release_tag`.
 
+Each build job runs `.github/custom_release_properties.sh` with the tag. It
+checks the tag against `appVersionName` and sets the release flavor, build date
+and tag. Without it Gradle builds the DEV flavor, with debug logs and settings.
+The Android job gives R8 an 8 GiB heap; 4 GiB ran out of memory.
+
 The app's update check reads this repository's GitHub Releases. It parses the
 release title, which the workflow sets to the tag, so keep the
 `vX.Y.Z-YYYYMMDD[.N]` tag format and match `appVersionName`.
