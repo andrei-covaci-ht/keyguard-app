@@ -258,10 +258,11 @@ jobs:
         with:
           profile: desktop
       - uses: ./.github/actions/setup_protobuf
+      # The fork ships no Safari extension, so skip its pnpm/Xcode build.
       - name: Build unsigned Apple Silicon DMG
         run: |
-          ./gradlew --no-parallel :desktopApp:createReleaseDistributable -Pkeyguard.nativeCargo.cargoOffline=true
-          ./gradlew --no-parallel :desktopApp:packageReleaseDmg -x :desktopApp:createReleaseDistributable -Pkeyguard.nativeCargo.cargoOffline=true
+          ./gradlew --no-parallel :desktopApp:createReleaseDistributable -Pkeyguard.nativeCargo.cargoOffline=true -Pkeyguard.safariExtension=false
+          ./gradlew --no-parallel :desktopApp:packageReleaseDmg -x :desktopApp:createReleaseDistributable -Pkeyguard.nativeCargo.cargoOffline=true -Pkeyguard.safariExtension=false
       - name: Verify and name DMG
         shell: bash
         env:

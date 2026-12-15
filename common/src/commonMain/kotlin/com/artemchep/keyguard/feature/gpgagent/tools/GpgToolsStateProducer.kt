@@ -1,6 +1,7 @@
 package com.artemchep.keyguard.feature.gpgagent.tools
 
 import androidx.compose.runtime.Composable
+import com.artemchep.keyguard.common.model.DSecret
 import com.artemchep.keyguard.common.model.Loadable
 import com.artemchep.keyguard.common.model.ToastMessage
 import com.artemchep.keyguard.common.service.agent.isEligibleForAgent
@@ -26,15 +27,14 @@ import com.artemchep.keyguard.common.service.crypto.GpgOpenPgpVerifyFileRequest
 import com.artemchep.keyguard.common.service.crypto.GpgOpenPgpVerifyTextRequest
 import com.artemchep.keyguard.common.service.crypto.toGpgRevocationKeyCandidates
 import com.artemchep.keyguard.common.service.file.FileService
-import com.artemchep.keyguard.common.service.gpgagent.GpgAgentKeyMetadataKey
+import com.artemchep.keyguard.common.service.gpgagent.GpgAgentAuthorizationSnapshot
 import com.artemchep.keyguard.common.service.gpgagent.GpgAgentSecret
-import com.artemchep.keyguard.common.service.gpgagent.authorizedAgentKeys
+import com.artemchep.keyguard.common.service.gpgagent.authorizedSigningFingerprints
 import com.artemchep.keyguard.common.service.gpgagent.chunkedGpgFingerprint
-import com.artemchep.keyguard.common.service.gpgagent.isUsableAgentKey
 import com.artemchep.keyguard.common.service.gpgagent.normalizeGpgFingerprint
+import com.artemchep.keyguard.common.service.gpgagent.preferredGpgFingerprintOrNull
 import com.artemchep.keyguard.common.service.gpgagent.resolveAuthorizationOrClear
-import com.artemchep.keyguard.common.service.gpgagent.routableAgentKeys
-import com.artemchep.keyguard.common.service.gpgagent.toGpgAgentSecretOrNull
+import com.artemchep.keyguard.common.service.gpgagent.toGpgOpenPgpSecretOrNull
 import com.artemchep.keyguard.common.usecase.CopyText
 import com.artemchep.keyguard.common.usecase.GetCiphers
 import com.artemchep.keyguard.common.util.flow.EventFlow
@@ -43,6 +43,7 @@ import com.artemchep.keyguard.feature.auth.common.Validated
 import com.artemchep.keyguard.feature.auth.common.textFieldHandle
 import com.artemchep.keyguard.feature.filepicker.FilePickerIntent
 import com.artemchep.keyguard.feature.filepicker.FilePickerResult
+import com.artemchep.keyguard.feature.filepicker.droppedFileCopies
 import com.artemchep.keyguard.feature.gpgagent.gpgKeyDescription
 import com.artemchep.keyguard.feature.gpgagent.tools.keypicker.GpgToolsKeyPickerRoute
 import com.artemchep.keyguard.feature.gpgagent.tools.publickey.GpgToolsPublicKeyRoute
@@ -80,6 +81,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -198,6 +200,16 @@ suspend fun RememberStateFlowScope.gpgToolsStateProducer(
     var customPublicKeyCounter = 0
     val inputFileSink = MutableStateFlow<GpgToolsState.FileRef?>(inputFile?.toFileRef())
     val signatureFileSink = MutableStateFlow<GpgToolsState.FileRef?>(null)
+    // A dropped copy goes once its field no longer holds it.
+    val droppedFiles = droppedFileCopies(fileService)
+    fun syncDroppedFiles() {
+        val uris = setOfNotNull(
+            inputFileSink.value?.uri,
+            signatureFileSink.value?.uri,
+        )
+        droppedFiles.sync(uris)
+    }
+    syncDroppedFiles()
     val selectedPrivateKeyIdSink = mutablePersistedFlow<String?>("selected_private_key_id") {
         null
     }
@@ -218,6 +230,8 @@ suspend fun RememberStateFlowScope.gpgToolsStateProducer(
             return
         }
         busySink.value = true
+        // A run reads its files after the screen may have closed.
+        val releaseFiles = droppedFiles.lease()
         val work: suspend () -> Unit = {
             try {
                 if (outputCoordinator != null) {
@@ -245,6 +259,7 @@ suspend fun RememberStateFlowScope.gpgToolsStateProducer(
                 }
             } finally {
                 busySink.value = false
+                releaseFiles()
             }
         }
         if (operationScope != null) {
@@ -262,6 +277,7 @@ suspend fun RememberStateFlowScope.gpgToolsStateProducer(
             ) { result ->
                 if (result != null) {
                     target.value = result.toFileRef()
+                    syncDroppedFiles()
                 }
             },
         )
@@ -678,21 +694,7 @@ suspend fun RememberStateFlowScope.gpgToolsStateProducer(
     val keysFlow = getCiphers()
         .map { ciphers ->
             withContext(Dispatchers.Default) {
-                val candidateRevocationKeys = ciphers.toGpgRevocationKeyCandidates()
-                ciphers
-                    .filter { it.isEligibleForAgent() }
-                    .mapNotNull { it.toGpgAgentSecretOrNull() }
-                    .map { secret ->
-                        async {
-                            secret.resolveAuthorizationOrClear(
-                                resolver = keyMetadataResolver,
-                                candidateRevocationKeys = candidateRevocationKeys,
-                            )
-                        }
-                    }
-                    .awaitAll()
-                    .sortedBy { it.cipher.name.lowercase() }
-                    .map { it.toResolvedGpgKey() }
+                ciphers.toGpgToolsKeys(keyMetadataResolver)
             }
         }
         .distinctUntilChanged()
@@ -908,14 +910,24 @@ suspend fun RememberStateFlowScope.gpgToolsStateProducer(
             onSelectInputFile = {
                 selectFile(inputFileSink)
             },
+            onDropInputFile = { file ->
+                inputFileSink.value = file.toFileRef()
+                syncDroppedFiles()
+            },
             onClearInputFile = {
                 inputFileSink.value = null
+                syncDroppedFiles()
             },
             onSelectSignatureFile = {
                 selectFile(signatureFileSink)
             },
+            onDropSignatureFile = { file ->
+                signatureFileSink.value = file.toFileRef()
+                syncDroppedFiles()
+            },
             onClearSignatureFile = {
                 signatureFileSink.value = null
+                syncDroppedFiles()
             },
             onAddPublicKey = {
                 val intent = createGpgToolsPublicKeyDialogIntent(
@@ -1003,13 +1015,14 @@ internal data class ResolvedGpgKey(
     val privateKeyArmored: String?,
     val publicKeyArmored: String?,
     val fingerprint: String?,
-    val authorizedKeys: List<GpgAgentKeyMetadataKey>,
+    /** See [GpgAgentAuthorizationSnapshot.signingFingerprints]. */
+    val signingFingerprints: Set<String>,
 ) {
     private val hasPrivateKey: Boolean
         get() = privateKeyArmored?.isNotBlank() == true
 
     val canSign: Boolean
-        get() = hasPrivateKey && authorizedKeys.any(GpgAgentKeyMetadataKey::canSign)
+        get() = hasPrivateKey && signingFingerprints.isNotEmpty()
 
     val canDecrypt: Boolean
         // Message decryption matches recipients against the private key packets.
@@ -1059,6 +1072,29 @@ private fun List<ResolvedGpgKey>.resolveSelection(
     )
 }
 
+/**
+ * The vault's OpenPGP keys GPG Tools offers, sorted by name. These include
+ * keys the gpg-agent cannot route, such as RFC 9980 keys.
+ */
+internal suspend fun List<DSecret>.toGpgToolsKeys(
+    resolver: GpgKeyMetadataResolver,
+): List<ResolvedGpgKey> = coroutineScope {
+    val candidateRevocationKeys = toGpgRevocationKeyCandidates()
+    filter { it.isEligibleForAgent() }
+        .mapNotNull { it.toGpgOpenPgpSecretOrNull() }
+        .map { secret ->
+            async {
+                secret.resolveAuthorizationOrClear(
+                    resolver = resolver,
+                    candidateRevocationKeys = candidateRevocationKeys,
+                )
+            }
+        }
+        .awaitAll()
+        .sortedBy { it.cipher.name.lowercase() }
+        .map { it.toResolvedGpgKey() }
+}
+
 internal fun List<ResolvedGpgKey>.resolveDecryptKeys(): List<GpgOpenPgpPrivateKey> {
     val keys = filter { it.canDecrypt }
         .map { it.toPrivateKey() }
@@ -1068,27 +1104,14 @@ internal fun List<ResolvedGpgKey>.resolveDecryptKeys(): List<GpgOpenPgpPrivateKe
     return keys
 }
 
-internal fun GpgAgentSecret.toResolvedGpgKey(): ResolvedGpgKey {
-    val authorizedKeys = authorizedAgentKeys
-    val routableKeys = metadata.routableAgentKeys
-        .filter { it.isUsableAgentKey }
-    val fingerprint = fingerprint
-        ?.normalizeGpgFingerprint()
-        ?.takeIf { it.isNotBlank() }
-        ?: routableKeys.firstNotNullOfOrNull {
-            it.fingerprint
-                .normalizeGpgFingerprint()
-                .takeIf(String::isNotBlank)
-        }
-    return ResolvedGpgKey(
-        id = "${cipher.accountId}:${cipher.id}",
-        title = cipher.name,
-        privateKeyArmored = privateKeyArmored,
-        publicKeyArmored = publicKeyArmored,
-        fingerprint = fingerprint,
-        authorizedKeys = authorizedKeys,
-    )
-}
+internal fun GpgAgentSecret.toResolvedGpgKey(): ResolvedGpgKey = ResolvedGpgKey(
+    id = "${cipher.accountId}:${cipher.id}",
+    title = cipher.name,
+    privateKeyArmored = privateKeyArmored,
+    publicKeyArmored = publicKeyArmored,
+    fingerprint = preferredGpgFingerprintOrNull(),
+    signingFingerprints = authorizedSigningFingerprints,
+)
 
 private suspend fun RememberStateFlowScope.toStateItem(
     key: ResolvedGpgKey,

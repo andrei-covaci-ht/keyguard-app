@@ -14,7 +14,8 @@ need Vaultwarden credentials and do not contact a production Vaultwarden.
   build on Linux; the Compose Desktop ARM64 DMG runs on `macos-15` only after
   both APK jobs pass. All three must pass before a GitHub Release is created.
 
-The macOS artifact is the project's native Compose Desktop DMG. It is currently
+The macOS artifact is the project's native Compose Desktop DMG, built with
+`-Pkeyguard.safariExtension=false`: the fork does not ship the Safari extension. It is currently
 unsigned/not notarized. Gatekeeper may require opening it explicitly or removing
 the quarantine attribute. Developer ID signing and notarization can be added
 later without changing the package task.
@@ -67,8 +68,8 @@ base64 < keyguard-release.keystore | tr -d '\n'
 After the four secrets are configured:
 
 ```bash
-git tag v3.7.1-YYYYMMDD.N
-git push origin v3.7.1-YYYYMMDD.N
+git tag v3.14.1-YYYYMMDD.N
+git push origin v3.14.1-YYYYMMDD.N
 ```
 
 The tag starts Linux Android/Wear jobs and one Apple Silicon macOS job. The
@@ -76,6 +77,10 @@ publish job attaches `Keyguard-Android-<version>.apk`,
 `Keyguard-Wear-<version>.apk`, `Keyguard-macOS-arm64-<version>.dmg`, and
 `SHA256SUMS`. For a manual test, run `Custom release` and provide an existing
 `v*` tag as `release_tag`.
+
+The app's update check reads this repository's GitHub Releases. It parses the
+release title, which the workflow sets to the tag, so keep the
+`vX.Y.Z-YYYYMMDD[.N]` tag format and match `appVersionName`.
 
 ## Local builds
 

@@ -96,34 +96,57 @@ class WearDependencyCheckPluginTest {
     }
 
     @Test
-    fun rejectsAndroidIpcProjectsPulledTransitively() {
+    fun rejectsPhoneOnlyFeatureProjectsPulledTransitively() {
+        val modules = listOf(
+            "android-ipc-android",
+            "android-ipc-presentation",
+            "autofill-keyboard-android",
+            "autofill-keyboard-presentation",
+        )
         val root = fixture("add('noneDebugRuntimeClasspath', project(':common'))")
         root.resolve("settings.gradle").appendText(
-            "\ninclude ':common', ':feature:android-ipc-android', ':feature:android-ipc-presentation'\n",
+            "\ninclude ':common', " + modules.joinToString { "':feature:$it'" } + "\n",
         )
+        val dependencies = modules.joinToString("\n") { "api project(':feature:$it')" }
         root.resolve("common").apply { mkdirs() }.resolve("build.gradle").writeText(
-            """
-            plugins { id 'java-library' }
-            dependencies {
-                api project(':feature:android-ipc-android')
-                api project(':feature:android-ipc-presentation')
-            }
-            """.trimIndent(),
+            "plugins { id 'java-library' }\ndependencies {\n$dependencies\n}\n",
         )
-        listOf("android-ipc-android", "android-ipc-presentation").forEach { module ->
+        modules.forEach { module ->
             root.resolve("feature/$module").apply { mkdirs() }.resolve("build.gradle")
                 .writeText("plugins { id 'java-library' }\n")
         }
 
         val result = fixtureGradleRunner(root, checkTask).buildAndFail()
-        assertTrue(
-            result.output,
-            result.output.contains("noneDebugRuntimeClasspath -> project :feature:android-ipc-android"),
+        modules.forEach { module ->
+            assertTrue(
+                result.output,
+                result.output.contains("noneDebugRuntimeClasspath -> project :feature:$module"),
+            )
+        }
+    }
+
+    @Test
+    fun rejectsWebRtcPulledThroughCommon() {
+        val root = fixture("add('playStoreReleaseRuntimeClasspath', project(':common'))")
+        root.resolve("settings.gradle").appendText("\ninclude ':common', ':util:crypto', ':util:webrtc'\n")
+        root.resolve("common").apply { mkdirs() }.resolve("build.gradle").writeText(
+            """
+            plugins { id 'java-library' }
+            dependencies {
+                api project(':util:crypto')
+                api project(':util:webrtc')
+            }
+            """.trimIndent(),
         )
-        assertTrue(
-            result.output,
-            result.output.contains("noneDebugRuntimeClasspath -> project :feature:android-ipc-presentation"),
-        )
+        listOf("crypto", "webrtc").forEach { module ->
+            root.resolve("util/$module").apply { mkdirs() }.resolve("build.gradle")
+                .writeText("plugins { id 'java-library' }\n")
+        }
+
+        val result = fixtureGradleRunner(root, checkTask).buildAndFail()
+        assertTrue(result.output, result.output.contains("playStoreReleaseRuntimeClasspath -> project :util:webrtc"))
+        // Noise ships on Wear inside util/crypto: the watch runs the sync handshakes itself.
+        assertTrue(result.output, !result.output.contains("-> project :util:crypto"))
     }
 
     @Test

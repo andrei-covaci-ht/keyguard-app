@@ -28,7 +28,7 @@ class CsvImportersTest {
     }
 
     @Test
-    fun `chromium export maps logins, notes and android apps`() = runTest {
+    fun `chromium export maps logins notes and android apps`() = runTest {
         val plan = parseImportPlan(
             format = ImportFormatId.Chromium,
             text = """
@@ -143,7 +143,7 @@ class CsvImportersTest {
     }
 
     @Test
-    fun `bitwarden csv maps folders, flags, fields and notes`() = runTest {
+    fun `bitwarden csv maps folders flags fields and notes`() = runTest {
         val plan = parseImportPlan(
             format = ImportFormatId.Bitwarden,
             text = """
@@ -206,7 +206,7 @@ class CsvImportersTest {
     @Test
     fun `keepassxc export drops the root group from folder paths`() = runTest {
         val plan = parseImportPlan(
-            format = ImportFormatId.KeePassXc,
+            format = ImportFormatId.KeePass,
             text = """
                 "Group","Title","Username","Password","URL","Notes","TOTP","Icon","Last Modified","Created"
                 "Root","Top","u1","p1","https://top.test","","","0","2024-01-01T00:00:00Z","2024-01-01T00:00:00Z"
@@ -226,7 +226,7 @@ class CsvImportersTest {
     fun `keepassxc export preserves steam otp configuration`() = runTest {
         val raw = "otpauth://totp/Steam:alice?secret=JBSWY3DPEHPK3PXP&period=30&digits=5&issuer=Steam&encoder=steam"
         val plan = parseImportPlan(
-            format = ImportFormatId.KeePassXc,
+            format = ImportFormatId.KeePass,
             text = "Group,Title,Username,Password,URL,Notes,TOTP\n" +
                 "Root,Steam,alice,secret,https://store.steampowered.com,,$raw\n",
         )
@@ -241,7 +241,7 @@ class CsvImportersTest {
     fun `keepassxc export counts unusable steam otps and keeps their logins`() = runTest {
         val raw = "otpauth://totp/Account?encoder=steam&secret=JBSWY3DPEHPK3PXP"
         val plan = parseImportPlan(
-            format = ImportFormatId.KeePassXc,
+            format = ImportFormatId.KeePass,
             text = """
                 Group,Title,Username,Password,URL,Notes,TOTP
                 Root,Digits,alice,secret,https://example.com,,$raw&digits=6
@@ -268,7 +268,7 @@ class CsvImportersTest {
     }
 
     @Test
-    fun `a record with an unterminated quote is counted, earlier ones survive`() = runTest {
+    fun `a record with an unterminated quote is counted earlier ones survive`() = runTest {
         val plan = parseImportPlan(
             format = ImportFormatId.Chromium,
             text = "name,url,username,password,note\nok,https://ok.test,u,p,\nbad,https://bad.test,u,\"p,\n",
@@ -298,7 +298,7 @@ class CsvImportersTest {
     }
 
     @Test
-    fun `every format is listed once, in declaration order`() {
+    fun `every format is listed once in declaration order`() {
         val formats = importTestService().formats
         assertEquals(ImportFormatId.entries.toList(), formats.map { it.id })
         formats.forEach { format ->

@@ -1,5 +1,6 @@
 package com.artemchep.keyguard.common.service.backup
 
+import com.artemchep.keyguard.common.exception.Readable
 import com.artemchep.keyguard.common.io.bind
 import com.artemchep.keyguard.common.io.throwIfFatalOrCancellation
 import com.artemchep.keyguard.common.model.MasterSession
@@ -9,15 +10,14 @@ import com.artemchep.keyguard.common.service.session.BackupRunnerSessionAccess
 import com.artemchep.keyguard.common.service.session.VaultSessionLocker
 import com.artemchep.keyguard.common.service.vault.SessionReadRepository
 import com.artemchep.keyguard.common.usecase.GetVaultSession
+import com.artemchep.keyguard.feature.localization.TextHolder
 import kotlin.time.Clock
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 
 /**
  * Coordinates backup requests, records run status,
@@ -187,7 +187,7 @@ class BackupRunService(
                 val status = BackupStatus(
                     lastStartedAt = startedAt,
                     lastFinishedAt = Clock.System.now(),
-                    lastErrorMessage = e.message ?: e::class.simpleName,
+                    lastErrorMessage = e.toStatusMessage(),
                     repositoryEncryption = when {
                         e is BackupEncryptionUpgradePendingException -> BackupRepositoryEncryption.UpgradePending
                         upgraded -> BackupRepositoryEncryption.Age
@@ -209,22 +209,7 @@ class BackupRunService(
     private suspend fun <T> runWithSessionKeepAlive(
         keepSessionAlive: Boolean,
         block: suspend () -> T,
-    ): T {
-        if (!keepSessionAlive) {
-            return block()
-        }
-
-        return coroutineScope {
-            val keepAliveJob = launch {
-                vaultSessionLocker.keepAlive()
-            }
-            try {
-                block()
-            } finally {
-                keepAliveJob.cancelAndJoin()
-            }
-        }
-    }
+    ): T = if (keepSessionAlive) vaultSessionLocker.keepAliveWhile(block) else block()
 
     private suspend fun SessionPolicy.getSession(): MasterSession.Key? = when (this) {
         SessionPolicy.AnyUnlocked -> getVaultSession()
@@ -241,4 +226,11 @@ class BackupRunService(
         AnyUnlocked,
         AuthenticatedInMemory,
     }
+}
+
+/** A [Readable] error is recorded in the user's language. */
+private suspend fun Throwable.toStatusMessage(): String? = when (val title = (this as? Readable)?.title) {
+    is TextHolder.Res -> getString(title.data)
+    is TextHolder.Value -> title.data
+    null -> message ?: this::class.simpleName
 }

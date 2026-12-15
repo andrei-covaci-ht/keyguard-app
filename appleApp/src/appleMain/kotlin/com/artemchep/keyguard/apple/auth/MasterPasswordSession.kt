@@ -15,6 +15,11 @@ class MasterPasswordSession internal constructor(
 
     fun setBiometric(enabled: Boolean) = session.withActions { it.setBiometric?.invoke(enabled) }
 
+    /** The key derivation of a new vault. */
+    val kdf: MasterKdfActions = MasterKdfActions { block -> session.withActions { block(it.kdf) } }
+
+    fun setKdfExpanded(expanded: Boolean) = session.withActions { it.setKdfExpanded?.invoke(expanded) }
+
     fun submit() = session.withActions { it.submit?.invoke() }
 
     fun close() = session.close()
@@ -23,5 +28,7 @@ class MasterPasswordSession internal constructor(
 internal data class MasterPasswordActions(
     val setPassword: ((String) -> Unit)? = null,
     val setBiometric: ((Boolean) -> Unit)? = null,
+    val kdf: MasterKdfHandlers = MasterKdfHandlers(),
+    val setKdfExpanded: ((Boolean) -> Unit)? = null,
     val submit: (() -> Unit)? = null,
 )

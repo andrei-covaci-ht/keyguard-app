@@ -35,7 +35,7 @@ internal val lockedVaultSession = object : GetVaultSession {
 internal fun unlockedVaultSession(vararg secrets: DSecret): GetVaultSession {
     val session = MasterSession.Key(
         masterKey = MasterKey(
-            version = MasterKdfVersion.LATEST,
+            version = MasterKdfVersion.V1,
             byteArray = byteArrayOf(1, 2, 3),
         ),
         session = testVaultSession {
@@ -76,13 +76,16 @@ internal fun certifiedRow(
     certificate: String?,
     cipherId: String = "certified",
     name: String = "Certified",
+    publicKey: String = TEST_ED25519_PUBLIC_KEY,
+    keyType: String = "ssh-ed25519",
+    fingerprint: String = TEST_ED25519_FINGERPRINT,
 ) = SshAgentPublicKeyRow(
     accountId = "account",
     cipherId = cipherId,
     publicKeyBlobSha256 = "certified",
-    publicKey = TEST_ED25519_PUBLIC_KEY,
-    keyType = "ssh-ed25519",
-    fingerprint = "SHA256:UCUiLr7Pjs9wFFJMDByLgc3NrtdU344OgUM45wZPcIQ",
+    publicKey = publicKey,
+    keyType = keyType,
+    fingerprint = fingerprint,
     canSign = true,
     name = name,
     certificate = certificate,

@@ -55,6 +55,8 @@ wordlist instead of the built-in one.
 2. Add a list with **Load from a file** or **Load from a URL**.
 3. In the **Passphrase** or **Username** type, set **Wordlist** to your list.
 
+To add, edit or delete words, open the list.
+
 :::note
 The strength rating checks passphrases against the built-in list only, so it
 misjudges passphrases from a custom wordlist.
@@ -64,7 +66,7 @@ misjudges passphrases from a custom wordlist.
 
 A plain text file with one word per line. Keyguard skips empty lines and lines
 that start with `#`, `;`, `-` or `/`. Every other line is a word, kept as is.
-On desktop, the file picker shows `.txt` and `.wordlist` files.
+On desktop, the file picker shows `.txt`, `.wordlist` and `.asc` files.
 
 ```text
 # my wordlist: this line is skipped
@@ -73,6 +75,10 @@ horse
 battery
 staple
 ```
+
+Keyguard also reads Diceware lists, such as EFF's. If most lines start with dice
+numbers, such as `11111 abacus`, Keyguard keeps the word after the numbers and
+skips lines without them, such as a PGP signature.
 
 ### Recommended wordlists
 
@@ -85,14 +91,15 @@ These lists load as is:
 
 The built-in list is the
 [EFF long wordlist](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt)
-of 7,776 words. EFF's lists, including its shorter ones, put dice numbers
-before each word. Remove the numbers before you load one.
+of 7,776 words.
 
 ## Find a generated value
 
 Keyguard keeps every value the generator shows for more than half a second,
-even if you never use it. That includes values from an item's field. The
-history stays in the encrypted vault on this device and doesn't sync.
+even if you never use it. That includes values from an item's field.
+The browser extension records email aliases as soon as you create them,
+except in private windows. History stays in the encrypted vault on this
+device and doesn't sync.
 
 1. On the **Generator** screen, select the history (clock) icon.
 2. Select a value, then an action such as **Copy password**.
@@ -100,6 +107,12 @@ history stays in the encrypted vault on this device and doesn't sync.
 To delete values, select them and choose **Remove from the history**. To delete
 them all, open the menu and select **Clear history**. **Generator history**
 lists the newest 1,000 values. You can't turn the history off.
+
+To delete older values automatically, choose a period in
+**Settings > Security > Delete generator history after**. The default is **Never**.
+Keyguard checks shortly after you unlock or return to the app, then hourly
+while the vault stays unlocked and the app is active. Cleanup also covers
+values older than the newest 1,000.
 
 ## Add a Quick Settings tile
 
@@ -186,6 +199,7 @@ The **SSH Key** type creates a key pair for an SSH key item, ready for the
 | --- | --- |
 | **Ed25519** (default) | Fixed |
 | **RSA** | 1024, 2048, 3072 or 4096 bits. Default 4096. |
+| **ML-DSA-44 + Ed25519** | Fixed. Post-quantum. Client and server must support it: OpenSSH 10.6 or later. |
 
 ### GPG keys
 
@@ -193,8 +207,8 @@ The **GPG Key** type creates an OpenPGP key for a GPG key item.
 
 | Option | Values |
 | --- | --- |
-| **Key type** | **Ed25519 + X25519** (default): an Ed25519 certification key, an Ed25519 signing subkey and an X25519 encryption subkey. **RSA**: an RSA certification key with separate RSA signing and encryption subkeys. |
+| **Key type** | **Ed25519 + X25519** (default): an Ed25519 certification key, an Ed25519 signing subkey and an X25519 encryption subkey. **RSA**: an RSA certification key with separate RSA signing and encryption subkeys. **ML-DSA-65 + ML-KEM-768**: post-quantum [RFC 9980](https://www.rfc-editor.org/rfc/rfc9980.html) key with ML-DSA-65+Ed25519 certification and signing keys and an ML-KEM-768+X25519 encryption subkey. Always v6. GnuPG and the GPG agent can't use it. |
 | **Length** | RSA only: 3072 or 4096 bits. Default 4096. |
-| **Certificate version** | **v4** (default) for GnuPG and older clients. **v6** for clients that support [RFC 9580](https://www.rfc-editor.org/rfc/rfc9580.html). |
+| **Certificate version** | **v4** (default) for GnuPG and older clients. **v6** for clients that support [RFC 9580](https://www.rfc-editor.org/rfc/rfc9580.html). Not shown for ML-DSA-65 + ML-KEM-768. |
 | **Expiry** | **One year**, **Two years**, **Five years** (default), **Never** or **Custom date** |
 | **Name**, **Email** | The key's user ID. **Name** is required. **Email** defaults to your account's email address. |

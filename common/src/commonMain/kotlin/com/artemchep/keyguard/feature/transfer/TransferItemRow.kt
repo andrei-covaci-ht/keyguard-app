@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -144,6 +147,21 @@ private fun TransferItem.Kind.visuals(): CredentialKindVisuals = when (this) {
         label = Res.string.credential_exchange_export_credential_identity,
     )
 
+    TransferItem.Kind.BankAccount -> CredentialKindVisuals(
+        icon = Icons.Outlined.AccountBalance,
+        label = Res.string.cipher_type_bank_account,
+    )
+
+    TransferItem.Kind.DriversLicense -> CredentialKindVisuals(
+        icon = Icons.Outlined.DirectionsCar,
+        label = Res.string.cipher_type_drivers_license,
+    )
+
+    TransferItem.Kind.Passport -> CredentialKindVisuals(
+        icon = Icons.Outlined.Public,
+        label = Res.string.cipher_type_passport,
+    )
+
     TransferItem.Kind.Note -> CredentialKindVisuals(
         icon = Icons.Outlined.KeyguardNote,
         label = Res.string.credential_exchange_export_credential_note,
@@ -175,9 +193,23 @@ private fun CredentialKindBadge(
     kind: TransferItem.Kind,
 ) {
     val visuals = kind.visuals()
-    val icon = visuals.icon
-    val label = stringResource(visuals.label)
+    TransferBadge(
+        icon = visuals.icon,
+        label = stringResource(visuals.label),
+    )
+}
+
+/**
+ * A small label inside a row of a transfer screen: an icon and a short text.
+ */
+@Composable
+fun TransferBadge(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(BADGE_CORNER_RADIUS_DP.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,

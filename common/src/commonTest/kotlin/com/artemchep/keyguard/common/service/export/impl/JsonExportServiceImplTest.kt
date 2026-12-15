@@ -19,6 +19,45 @@ class JsonExportServiceImplTest {
     private val service = JsonExportServiceImpl(json)
 
     @Test
+    fun `exports three hyphens for an unnamed passwordless login even with a website`() {
+        val cipher = createSecret(
+            id = "cipher",
+            name = "  ",
+            login = DSecret.Login(username = "user", password = " \t"),
+            uris = listOf(DSecret.Uri("https://example.org")),
+        )
+
+        val item = exportedItem(cipher)
+        assertEquals("---", item.getValue("name").jsonPrimitive.content)
+        val login = item.getValue("login").jsonObject
+        assertEquals("user", login.getValue("username").jsonPrimitive.content)
+        assertEquals(" \t", login.getValue("password").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `exports three hyphens for passwordless logins with blank or placeholder names`() {
+        val cipher = createSecret(id = "cipher", name = "", login = DSecret.Login(username = "user"))
+        val placeholder = cipher.copy(name = "--", login = null)
+        val whitespace = cipher.copy(name = "\uFEFF", login = DSecret.Login(password = " \uFEFF"))
+
+        for (login in listOf(cipher, placeholder, whitespace)) {
+            val item = exportedItem(login)
+            assertEquals("---", item.getValue("name").jsonPrimitive.content)
+        }
+    }
+
+    @Test
+    fun `preserves names that pass Bitwarden import validation`() {
+        val named = createSecret(id = "cipher", name = " Login ", login = DSecret.Login())
+        val withPassword = named.copy(name = "", login = DSecret.Login(password = "password"))
+        val note = createSecret(id = "note", name = "", type = DSecret.Type.SecureNote)
+
+        for (cipher in listOf(named, withPassword, note)) {
+            assertEquals(cipher.name, exportedItem(cipher).getValue("name").jsonPrimitive.content)
+        }
+    }
+
+    @Test
     fun `exports gpg key fields before user and link fields`() {
         val cipher = createSecret(
             id = "cipher",
@@ -137,6 +176,27 @@ class JsonExportServiceImplTest {
             exportedFields(cipher)
                 .jsonArray
                 .map { it.jsonObject.toExportedField() },
+        )
+    }
+
+    @Test
+    fun `only missing tags are appended as text fields`() {
+        val cipher = createSecret(
+            id = "cipher",
+            tags = listOf("work", "home", "home", " "),
+            fields = listOf(
+                DSecret.Field(name = "Tag", value = "work", type = DSecret.Field.Type.Text),
+                DSecret.Field(name = "Tag", value = "home", type = DSecret.Field.Type.Hidden),
+            ),
+        )
+
+        assertEquals(
+            listOf(
+                ExportedField(type = 0, name = "Tag", value = "work"),
+                ExportedField(type = 1, name = "Tag", value = "home"),
+                ExportedField(type = 0, name = "Tag", value = "home"),
+            ),
+            exportedFields(cipher).jsonArray.map { it.jsonObject.toExportedField() },
         )
     }
 
@@ -292,6 +352,140 @@ class JsonExportServiceImplTest {
             .jsonPrimitive
             .content
         assertEquals(UNSUPPORTED_TOTP, totp)
+    }
+
+    @Test
+    fun `exports a bank account as type 6 with every member`() {
+        val cipher = createSecret(
+            id = "cipher",
+            type = DSecret.Type.BankAccount,
+        ).copy(
+            bankAccount = DSecret.BankAccount(
+                bankName = "Bank",
+                nameOnAccount = "Alice",
+                accountType = "Checking",
+                accountNumber = "000123",
+                routingNumber = "021000021",
+                branchNumber = "007",
+                pin = "0042",
+                swiftCode = "BANKUS33",
+                iban = "DE89370400440532013000",
+                bankContactPhone = "+1 555 0100",
+            ),
+        )
+
+        val item = exportedItem(cipher)
+        assertEquals(6, item.getValue("type").jsonPrimitive.content.toInt())
+        val bankAccount = item.getValue("bankAccount").jsonObject
+        assertEquals(
+            mapOf(
+                "bankName" to "Bank",
+                "nameOnAccount" to "Alice",
+                "accountType" to "Checking",
+                "accountNumber" to "000123",
+                "routingNumber" to "021000021",
+                "branchNumber" to "007",
+                "pin" to "0042",
+                "swiftCode" to "BANKUS33",
+                "iban" to "DE89370400440532013000",
+                "bankContactPhone" to "+1 555 0100",
+            ),
+            bankAccount.mapValues { (_, value) -> value.jsonPrimitive.content },
+        )
+        assertEquals(false, "secureNote" in item)
+    }
+
+    @Test
+    fun `exports a driver's license as type 7 with every member`() {
+        val cipher = createSecret(
+            id = "cipher",
+            type = DSecret.Type.DriversLicense,
+        ).copy(
+            driversLicense = DSecret.DriversLicense(
+                firstName = "Dana",
+                middleName = "Q",
+                lastName = "Example",
+                dateOfBirth = "1990-01-02",
+                licenseNumber = "DL123456",
+                issuingCountry = "US",
+                issuingState = "OR",
+                issueDate = "02.01.2020",
+                expirationDate = "2030-01-02",
+                issuingAuthority = "DMV",
+                licenseClass = "C",
+            ),
+        )
+
+        val item = exportedItem(cipher)
+        assertEquals(7, item.getValue("type").jsonPrimitive.content.toInt())
+        val driversLicense = item.getValue("driversLicense").jsonObject
+        assertEquals(
+            mapOf(
+                "firstName" to "Dana",
+                "middleName" to "Q",
+                "lastName" to "Example",
+                "dateOfBirth" to "1990-01-02",
+                "licenseNumber" to "DL123456",
+                "issuingCountry" to "US",
+                "issuingState" to "OR",
+                "issueDate" to "02.01.2020",
+                "expirationDate" to "2030-01-02",
+                "issuingAuthority" to "DMV",
+                "licenseClass" to "C",
+            ),
+            driversLicense.mapValues { (_, value) -> value.jsonPrimitive.content },
+        )
+        assertEquals(false, "secureNote" in item)
+        assertEquals(false, "identity" in item)
+    }
+
+    @Test
+    fun `exports a passport as type 8 with every member`() {
+        val cipher = createSecret(
+            id = "cipher",
+            type = DSecret.Type.Passport,
+        ).copy(
+            passport = DSecret.Passport(
+                surname = "Holder",
+                givenName = "Fixture",
+                dateOfBirth = "1988-07-09",
+                sex = "X",
+                birthPlace = "Fixture City",
+                nationality = "Dutch",
+                issuingCountry = "NL",
+                passportNumber = "0F1234567",
+                passportType = "P",
+                nationalIdentificationNumber = "000123456",
+                issuingAuthority = "Fixture Passport Office",
+                issueDate = "07.06.2022",
+                expirationDate = "2032-06-07",
+            ),
+        )
+
+        val item = exportedItem(cipher)
+        assertEquals(8, item.getValue("type").jsonPrimitive.content.toInt())
+        val passport = item.getValue("passport").jsonObject
+        assertEquals(
+            mapOf(
+                "surname" to "Holder",
+                "givenName" to "Fixture",
+                "dateOfBirth" to "1988-07-09",
+                "sex" to "X",
+                "birthPlace" to "Fixture City",
+                "nationality" to "Dutch",
+                "issuingCountry" to "NL",
+                "passportNumber" to "0F1234567",
+                "passportType" to "P",
+                "nationalIdentificationNumber" to "000123456",
+                "issuingAuthority" to "Fixture Passport Office",
+                "issueDate" to "07.06.2022",
+                "expirationDate" to "2032-06-07",
+            ),
+            passport.mapValues { (_, value) -> value.jsonPrimitive.content },
+        )
+        assertEquals(false, "secureNote" in item)
+        assertEquals(false, "identity" in item)
+        assertEquals(false, "driversLicense" in item)
     }
 
     @Test

@@ -31,8 +31,8 @@ extension. It needs a compatible desktop connector/native-messaging host and its
 own WebAssembly build. It is optional; do not add Firefox, Edge, Safari, store
 submission, or an external runtime service as part of this phase.
 
-Current baseline is 3.7.1. Android `none` and Wear already receive
-`Premium.INCLUDED` from upstream code; desktop does not. This is not a tested
+Current baseline is 3.14.1 (upstream stable 3.14.0, tag r20261212, plus fork patches). Android `none`, Wear and Compose Desktop
+receive `Premium.INCLUDED` (desktop from upstream code, the rest from fork patches). This is not a tested
 end-to-end unlock of every feature. The custom CI currently builds only Android
 and Wear, and the existing release workflow additionally attempts an Apple
 Silicon DMG. Windows/Linux installers and Chrome extension builds are future
@@ -59,12 +59,14 @@ Main modules for different platforms:
 - `androidApp/` for Android phones;
 - `wearApp/` for Wear OS;
 - `desktopApp/` JVM/Compose Desktop target for Linux, Windows and macOS;
-- after upstream integration, `browserExtension/` and `desktopBrowserHost/`
-  for the optional Chrome extension.
+- `browserExtension/` and `desktopBrowserHost/` for the optional Chrome
+  extension (see below).
 
 Upstream also contains Apple-native and iOS modules. They are not current fork
 deliverables. Preserve shared-code compatibility when practical, but do not add
 their builds or deployment jobs without a request.
+
+Browser specific modules: `browserExtension/` is the upstream Chrome and Firefox extension; this fork builds Chrome only (TypeScript + Svelte, built with pnpm); `desktopBrowserHost/` the Rust native messaging host that relays it to the desktop app; `feature/browser-extension/` the app side. `browserExtension/protocol/README.md` specifies the protocol, which the Rust, Kotlin and TypeScript code all follow.
 
 The shared-module split is incremental:
 - `standard/presentation/` contains full-app state producers without Compose dependencies;
@@ -130,6 +132,7 @@ Run the checks relevant to the changed language, for each affected module:
 - **Kotlin:** `./gradlew :<module>:detekt` for static analysis, and `./gradlew :<module>:detektCustomRules` for Keyguard-specific rules;
 - **Rust:** Run `cargo fmt --all -- --check` and Clippy for the affected crate or workspace;
 - **Swift:** If an upstream merge changes Apple-native sources, `xcode/scripts/lint-swift.sh` runs strict `swift format` checks; add `--fix` to format sources.
+- **TypeScript:** in `browserExtension/`, run `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm test`. `browserExtension/BUILDING.md` lists the setup they need.
 
 Run the checks relevant to the changed platform:
 
@@ -149,6 +152,9 @@ Preserve `desktopApp/flatpak/com.artemchep.keyguard.metainfo.xml` for Linux.
 Review identifiers, links and screenshots before any fork-specific package or
 listing; do not claim upstream store listings as this fork's. Validate metadata
 when Linux packaging changes.
+
+The browser extension reuses the app's strings: add each key it uses to `browserExtension/strings.allowlist`.
+`pnpm generate:strings` exports them; the output is not committed.
 
 ### Documentation
 
@@ -171,11 +177,12 @@ Platform entrypoints bootstrap DI and platform services:
 
 We use Koin with the compiler plugin. Apply `keyguard.koin` to modules that own DI wiring, group definitions into explicit modules per domain, and prefer the compiler DSL for constructor injection. Keep domain and presentation constructors free of Koin; resolve dependencies at composition boundaries. Vault-scoped definitions live in a typed scope that is created on unlock and closed on lock.
 
-Keep module holders as `val module = module { ... }` referenced directly from `modules(...)`/`includes(...)`, avoid runtime module loading and blanket `@Provided`, and treat `KOIN-W003` as a failed build. Only compiling an application root validates the full graph.
+Keep module holders as `val module = module { ... }` referenced directly from `modules(...)`/`includes(...)`, avoid runtime module loading and blanket `@Provided`, and treat `KOIN-W003` at a production entry point as a failed build. Test fixtures that load caller-supplied override modules can't be verified and may report it. Only compiling an application root validates the full graph.
 
 #### Navigation + screens
 
 - Navigation is route-driven (`Route`, `NavigationIntent`, `NavigationNode`) and hosts screen content in a stack-based router.
+- A router keeps its stacks in a `NavigationPile`. A pure reducer (`NavigationReducer.kt`) turns an intent into a new stack state, then the pile creates and destroys entries to match it.
 - Screen state is usually produced via `produceScreenState(...)`, which connects a feature state flow to navigation lifecycle and persisted screen state.
 - `RememberScreenStateFlow` and `RememberStateFlowScopeImpl` provide:
     - lifecycle-aware flow sharing,

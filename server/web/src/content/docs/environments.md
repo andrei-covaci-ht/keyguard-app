@@ -50,6 +50,21 @@ Keyguard keeps the source file. Delete it, and rotate every secret that was
 committed or shared before.
 :::
 
+## Find plaintext secrets
+
+On desktop Keyguard finds `.env` files and SSH
+private keys on disk and imports them.
+
+1. Open **Settings > Developer > Find plaintext .env files**, or **Find
+   plaintext SSH keys**.
+2. Select **Scan**.
+3. Check the files to import. **In vault** marks files already imported.
+4. Select **Import selected**, then choose the account.
+
+The scan covers your home folder, but skips hidden and build folders and, on
+macOS, `Documents`, `Desktop` and `Downloads`. To scan other folders, select
+**Add folder**. On Flatpak, it scans only those.
+
 ## Create a local .env file
 
 1. In the environment's menu, select **Create local .env file**.
@@ -57,14 +72,15 @@ committed or shared before.
    **Choose folder**.
 3. Select **Create local .env file**.
 
-On the native macOS app, select **Create local .env file** in the editor, then
-choose the folder. Keyguard names the file `.env`.
+:::platform[Native macOS app]{macos}
+Select **Create local .env file** in the editor, then choose the folder.
+Keyguard names the file `.env`.
+:::
 
 To stop a file, open **Settings > Developer > Environments > Local .env files**,
 then select **Disable local .env file** in the file's menu.
 
-### Flatpak
-
+:::platform[Flatpak]{linux #flatpak}
 Flatpak needs access to the folder first. The **Create local .env file** dialog
 shows the command for the path you enter.
 
@@ -76,25 +92,31 @@ shows the command for the path you enter.
 
 2. Restart Keyguard.
 3. Create the file in that folder.
+:::
 
 ## Run a command with an environment
 
 1. In **Settings > Developer > Command line**, turn on
    **Enable command-line access**.
-2. Link the file under **Location of the command-line tool** into a folder on
-   your `PATH`:
+2. Copy the full path under **Location of the command-line tool**. On macOS and
+   Linux, link the file.
 
    ```sh
    ln -s "<CLI_PATH>" ~/.local/bin/keyguard
    ```
 
-   On Windows, add the folder that holds `keyguard.exe` to `PATH`. On
-   AppImage, copy the file instead, and copy it again after each update.
+   On AppImage, copy the file to a folder on `PATH` after each update.
 3. In the environment's menu, select **Copy ID**.
-4. Run your command after `--`:
+4. Run your command after `--`. On Windows, use the copied path in PowerShell.
+
+   ```powershell
+   & "<CLI_PATH>" run --environment "<ENVIRONMENT_ID>" -- npm start
+   ```
+
+   On macOS and Linux, use `keyguard`.
 
    ```sh
-   keyguard run --environment <ENVIRONMENT_ID> -- npm start
+   keyguard run --environment "<ENVIRONMENT_ID>" -- npm start
    ```
 
 5. In Keyguard, select **Approve**.
@@ -118,11 +140,13 @@ To check `keyguard run`, print one variable:
 keyguard run --environment <ENVIRONMENT_ID> -- printenv <NAME>
 ```
 
-On Windows, in PowerShell:
+:::platform{windows}
+In PowerShell:
 
 ```powershell
-keyguard run --environment <ENVIRONMENT_ID> -- powershell -c '$env:<NAME>'
+& "<CLI_PATH>" run --environment "<ENVIRONMENT_ID>" -- powershell -c '$env:<NAME>'
 ```
+:::
 
 ## Variables
 
@@ -187,7 +211,7 @@ change.
 | Build or platform | Limitation |
 | --- | --- |
 | Windows | No local .env files |
-| Flatpak | No `keyguard run`. Local .env files need folder access first, as in [Flatpak](#flatpak). |
+| Flatpak | No `keyguard run`. Local .env files need folder access first, as in [Create a local .env file](#create-a-local-env-file). |
 | Mac App Store | No `keyguard run` |
 | AppImage | The command-line tool's path changes on every launch. Copy the tool, and point MCP clients at the copy. |
 | Android, iOS | No delivery: no local .env files, `keyguard run` or MCP. |

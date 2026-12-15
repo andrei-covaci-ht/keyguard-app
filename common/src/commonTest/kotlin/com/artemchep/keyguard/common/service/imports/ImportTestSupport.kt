@@ -2,15 +2,28 @@ package com.artemchep.keyguard.common.service.imports
 
 import com.artemchep.keyguard.common.model.DSecret
 import com.artemchep.keyguard.common.model.Password
+import com.artemchep.keyguard.common.model.FileResource
 import com.artemchep.keyguard.common.model.create.CreateRequest
+import com.artemchep.keyguard.common.service.crypto.GpgOpenPgpPrivateKey
 import com.artemchep.keyguard.test.FakeSshKeyImportService
 import com.artemchep.keyguard.common.service.crypto.SshKeyImportService
 import com.artemchep.keyguard.common.service.imports.impl.ImportServiceImpl
+import com.artemchep.keyguard.common.service.logging.LogRepositoryBridge
+import com.artemchep.keyguard.common.service.serialization.createApplicationJson
+import com.artemchep.keyguard.common.service.text.TextService
+import com.artemchep.keyguard.common.service.text.impl.Base32ServiceImpl
 import com.artemchep.keyguard.common.service.text.impl.Base64ServiceImpl
+import com.artemchep.keyguard.common.service.tld.TldService
+import com.artemchep.keyguard.common.service.tld.impl.TldServiceImpl
 import com.artemchep.keyguard.crypto.NativeCipherEncryptor
 import com.artemchep.keyguard.crypto.NativeCryptoGenerator
+import com.artemchep.keyguard.crypto.NativeGpgOpenPgpService
+import com.artemchep.keyguard.crypto.PrivateTemporaryDirProvider
 import com.artemchep.keyguard.feature.environments.isWritable
+import com.artemchep.keyguard.util.io.LocalPath
+import com.artemchep.keyguard.util.io.toSource
 import com.artemchep.keyguard.util.webauthn.crypto.NativePasskeyCrypto
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -19,6 +32,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.io.Buffer
 import kotlinx.io.Source
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
 
 internal val IMPORT_TEST_NOW = Instant.fromEpochSeconds(1_700_000_000)
 
@@ -36,8 +52,42 @@ internal class BytesImportInput(
     }
 }
 
+/**
+ * A fresh temporary directory, created on first use, so tests do not
+ * depend on the platform's private storage.
+ */
+internal fun importTestTemporaryDirProvider(): PrivateTemporaryDirProvider {
+    val directory by lazy {
+        Path(SystemTemporaryDirectory, "keyguard-import-test-${Random.nextLong()}")
+            .also(SystemFileSystem::createDirectories)
+    }
+    return PrivateTemporaryDirProvider { LocalPath(directory.toString()) }
+}
+
+/**
+ * A TLD service that reads its public suffix list from [publicSuffixList];
+ * by default, a list of just the suffixes the import tests use, so that
+ * they do not depend on the bundled one.
+ */
+internal fun importTestTldService(
+    publicSuffixList: suspend () -> Source = { "com\nnet\norg\n".toSource() },
+): TldService = TldServiceImpl(
+    textService = object : TextService {
+        override suspend fun readFromResources(
+            fileResource: FileResource,
+        ): Source {
+            require(fileResource == FileResource.publicSuffixList)
+            return publicSuffixList()
+        }
+
+        override fun readFromFile(uri: String): Source = error("Not used by the import tests.")
+    },
+    logRepository = LogRepositoryBridge(emptyList()),
+)
+
 internal fun importTestService(
     sshKeyImportService: SshKeyImportService = FakeSshKeyImportService(),
+    tldService: TldService = importTestTldService(),
 ) = ImportServiceImpl(
     cryptoGenerator = NativeCryptoGenerator(),
     cipherEncryptor = NativeCipherEncryptor(
@@ -46,6 +96,12 @@ internal fun importTestService(
     ),
     sshKeyImportService = sshKeyImportService,
     passkeyCrypto = NativePasskeyCrypto,
+    temporaryDirProvider = importTestTemporaryDirProvider(),
+    gpgOpenPgpService = NativeGpgOpenPgpService(),
+    tldService = tldService,
+    base32Service = Base32ServiceImpl(),
+    base64Service = Base64ServiceImpl(),
+    json = createApplicationJson(),
 )
 
 /**
@@ -55,8 +111,9 @@ internal suspend fun ImportService.parse(
     format: ImportFormatId,
     input: ImportInput,
     password: Password? = null,
+    gpgPrivateKeys: List<GpgOpenPgpPrivateKey> = emptyList(),
     now: Instant,
-): ImportResult = open(format, input, password)
+): ImportResult = open(format, input, password, gpgPrivateKeys)
     .parse(snapshotId = null, now = now)
 
 /**
@@ -112,6 +169,18 @@ internal fun assertVaultStorable(
     }
     if (request.type == DSecret.Type.Environment) {
         assertTrue(assertNotNull(request.environment).isWritable())
+    }
+}
+
+/** The path of each planned folder, from the root, in plan order. */
+internal fun ImportPlan.folderPaths(): List<String> {
+    val byKey = folders.associateBy { it.key }
+    return folders.map { folder ->
+        generateSequence(folder) { it.parentKey?.let(byKey::getValue) }
+            .map { it.title }
+            .toList()
+            .asReversed()
+            .joinToString(separator = "/")
     }
 }
 

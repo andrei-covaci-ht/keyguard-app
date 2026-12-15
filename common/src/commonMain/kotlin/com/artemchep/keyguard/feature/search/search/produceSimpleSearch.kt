@@ -8,8 +8,7 @@ import com.artemchep.keyguard.feature.auth.common.textFieldHandle
 import com.artemchep.keyguard.common.util.flow.EventFlow
 import com.artemchep.keyguard.feature.home.vault.search.IndexedText
 import com.artemchep.keyguard.feature.navigation.state.RememberStateFlowScope
-import com.artemchep.keyguard.ui.theme.searchHighlightBackgroundColor
-import com.artemchep.keyguard.ui.theme.searchHighlightContentColor
+import com.artemchep.keyguard.ui.theme.toColor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -108,6 +107,14 @@ fun <T> Flow<T>.debounceSearch(
 fun <T> Flow<List<IndexedModel<T>>>.mapSearch(
     handle: SearchQueryHandle,
     transform: (T, IndexedText.FindResult) -> T,
+) = mapSearch(handle, transform) { items, revision, _ -> items to revision }
+
+// Pass the query state that produced these rows, which can differ from the
+// current text field while search is debounced.
+internal fun <T, R> Flow<List<IndexedModel<T>>>.mapSearch(
+    handle: SearchQueryHandle,
+    transform: (T, IndexedText.FindResult) -> T,
+    result: suspend (items: List<T>, revision: Int, ranked: Boolean) -> R,
 ) = combine(
     this,
     handle.queryIndexed,
@@ -117,17 +124,18 @@ fun <T> Flow<List<IndexedModel<T>>>.mapSearch(
 }
     .mapLatest { (items, query, rev) ->
         if (query == null) {
-            return@mapLatest items.map { it.model } to rev
+            return@mapLatest result(items.map { it.model }, rev, false)
         }
 
+        val appearance = handle.scope.appearance.value
         val filteredItems = items
             .search(
                 query,
-                highlightBackgroundColor = handle.scope.colorScheme.searchHighlightBackgroundColor,
-                highlightContentColor = handle.scope.colorScheme.searchHighlightContentColor,
+                highlightBackgroundColor = appearance.searchHighlightBackground.toColor(),
+                highlightContentColor = appearance.searchHighlightContent.toColor(),
                 transform = transform,
             )
         val revision = rev xor query.text.hashCode()
-        filteredItems to revision
+        result(filteredItems, revision, true)
     }
 

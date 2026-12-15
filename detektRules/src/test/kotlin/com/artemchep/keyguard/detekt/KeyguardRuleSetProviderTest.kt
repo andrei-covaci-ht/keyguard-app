@@ -27,8 +27,10 @@ class KeyguardRuleSetProviderTest {
         assertEquals(
             listOf(
                 "AndroidIncompatibleListOperation",
+                "ComposeFreeSource",
                 "MutablePersistedFlowDuplicateKey",
                 "MutablePersistedFlowTypeSafety",
+                "NativeIdentifierName",
             ),
             rules.sorted(),
             "A rule that is not in the rule set never runs, whatever the config says.",

@@ -3,32 +3,41 @@ package com.artemchep.keyguard.feature.attachments
 import arrow.core.right
 import com.artemchep.keyguard.common.io.IO
 import com.artemchep.keyguard.common.model.AttachmentPreviewPolicy
+import com.artemchep.keyguard.common.model.AttachmentsOfflineAll
+import com.artemchep.keyguard.common.model.AttachmentsOfflineMaxSize
 import com.artemchep.keyguard.common.model.DFilter
 import com.artemchep.keyguard.common.model.DSecret
 import com.artemchep.keyguard.common.model.Loadable
 import com.artemchep.keyguard.common.model.RemoveAttachmentRequest
 import com.artemchep.keyguard.common.model.getOrNull
 import com.artemchep.keyguard.common.model.testCipherFilterContext
+import com.artemchep.keyguard.common.service.attachment.offline.OfflineAttachmentStatus
 import com.artemchep.keyguard.common.service.download.DownloadInfoEntity
 import com.artemchep.keyguard.common.service.download.DownloadProgress
 import com.artemchep.keyguard.feature.attachmentpreview.AttachmentPreviewRouteFactoryDefault
+import com.artemchep.keyguard.feature.attachments.model.AttachmentOffline
 import com.artemchep.keyguard.feature.home.vault.screen.VaultViewRouteFactoryDefault
 import com.artemchep.keyguard.feature.home.vault.search.filter.FilterHolder
 import com.artemchep.keyguard.feature.navigation.state.DiskHandle
 import com.artemchep.keyguard.feature.navigation.state.RememberStateFlowScope
 import com.artemchep.keyguard.test.TEST_INSTANT
 import com.artemchep.keyguard.test.createSecret
+import com.artemchep.keyguard.ui.ContextItem
 import com.artemchep.keyguard.ui.FlatItemAction
 import com.artemchep.keyguard.ui.Selection
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Proxy
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,8 +45,10 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Select all on the Attachments screen must only pick the attachments
@@ -51,7 +62,7 @@ class AttachmentsSelectAllFilterTest {
         accountId = "account-a",
         attachments = listOf(
             attachment(id = "a1", cipherId = "cipher-a"),
-            attachment(id = "a2", cipherId = "cipher-a"),
+            attachment(id = "a2", cipherId = "cipher-a", size = 32L),
         ),
     )
     private val cipherB = createSecret(
@@ -61,12 +72,30 @@ class AttachmentsSelectAllFilterTest {
             attachment(id = "b1", cipherId = "cipher-b"),
         ),
     )
-    private val ciphers = listOf(cipherA, cipherB)
-    private val downloads = ciphers
-        .flatMap { cipher ->
-            cipher.attachments
-                .map { attachment -> download(cipher, attachment) }
+
+    @Test
+    fun `mixed filenames share pinyin sections before filtering to a short list`() = runTest {
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+            val names = listOf("Apple", "Bank", "阿里", "北京")
+            val many = cipherB.copy(
+                attachments = List(24) { i ->
+                    attachment(id = "${names[i % names.size]}$i.pdf", cipherId = cipherB.id)
+                },
+            )
+            val screen = testScreenScope(backgroundScope)
+            val states = screen.attachmentsState(mutableListOf(), ciphers = listOf(cipherA, many))
+            val rows = states.value.items
+            assertEquals(listOf("A", "B"), rows.filterIsInstance<AttachmentsState.Item.Section>().map { it.name })
+            assertEquals(26, states.value.attachmentIds().size)
+            screen.filterByAccount(cipherA.accountId)
+            val filtered = states.first { it.attachmentIds().size == 2 }
+            assertEquals(2, filtered.items.size)
+        } finally {
+            Locale.setDefault(original)
         }
+    }
 
     @Test
     fun `select all picks only the visible attachments`() = runTest {
@@ -127,13 +156,63 @@ class AttachmentsSelectAllFilterTest {
         assertNull(selection.onSelectAll)
     }
 
-    private fun AttachmentsState.attachmentItems() = items
-        .filterIsInstance<AttachmentsState.Item.Attachment>()
-        .map { it.item }
+    @Test
+    fun `the setting to keep every attachment offline hides make available offline`() = runTest {
+        val offlineAll = MutableStateFlow(false)
+        val screen = testScreenScope(backgroundScope)
+        val states = screen.attachmentsState(mutableListOf(), offlineAll = offlineAll)
+        val item = states.value.attachmentItems()
+            .first { it.name == "a1" }
+        item.actionsState.first { MAKE_AVAILABLE_OFFLINE in it.actionIds() }
 
-    private fun AttachmentsState.attachmentIds() = attachmentItems()
-        .map { it.name }
-        .toSet()
+        offlineAll.value = true
+        item.actionsState.first { MAKE_AVAILABLE_OFFLINE !in it.actionIds() }
+    }
+
+    @Test
+    fun `the setting to keep attachments offline covers only the ones up to the maximum size`() = runTest {
+        val screen = testScreenScope(backgroundScope)
+        val states = screen.attachmentsState(
+            mutableListOf(),
+            offlineAll = flowOf(true),
+            // The a1 is 16 bytes, the a2 is 32 bytes.
+            offlineMaxSize = flowOf(16L),
+        )
+        val items = states.value.attachmentItems()
+        val atLimit = items.first { it.name == "a1" }
+        assertFalse(MAKE_AVAILABLE_OFFLINE in atLimit.actionsState.value.actionIds())
+        // The user can still pin the larger one by hand.
+        val aboveLimit = items.first { it.name == "a2" }
+        assertTrue(MAKE_AVAILABLE_OFFLINE in aboveLimit.actionsState.value.actionIds())
+    }
+
+    @Test
+    fun `the screen reads the setting to keep attachments offline once for all items`() = runTest {
+        var offlineAllCollections = 0
+        var offlineMaxSizeCollections = 0
+        val screen = testScreenScope(backgroundScope)
+        val states = screen.attachmentsState(
+            mutableListOf(),
+            offlineAll = flow {
+                offlineAllCollections += 1
+                emit(true)
+                awaitCancellation()
+            },
+            offlineMaxSize = flow {
+                offlineMaxSizeCollections += 1
+                emit(AttachmentsOfflineMaxSize.DEFAULT)
+                awaitCancellation()
+            },
+        )
+        // Each item waits for its first actions, so
+        // every item has read the setting by now.
+        assertEquals(3, states.value.attachmentItems().size)
+        assertEquals(1, offlineAllCollections)
+        assertEquals(1, offlineMaxSizeCollections)
+    }
+
+    private fun List<ContextItem>.actionIds() = filterIsInstance<FlatItemAction>()
+        .mapNotNull { it.id }
 
     private fun Selection.action(id: String) = actions
         .filterIsInstance<FlatItemAction>()
@@ -143,6 +222,9 @@ class AttachmentsSelectAllFilterTest {
     // Runs the real producer with every collaborator either constant or unused.
     private suspend fun TestScreenScope.attachmentsState(
         removed: MutableList<RemoveAttachmentRequest>,
+        offlineAll: Flow<Boolean> = flowOf(false),
+        offlineMaxSize: Flow<Long> = flowOf(AttachmentsOfflineMaxSize.DEFAULT),
+        ciphers: List<DSecret> = listOf(cipherA, cipherB),
     ) = scope.attachmentsScreenStateProducer(
         filterContext = testCipherFilterContext(),
         addCipherFilter = unused(),
@@ -157,7 +239,7 @@ class AttachmentsSelectAllFilterTest {
         getOrganizations = constant(flowOf(emptyList<Any>())),
         downloadRepository = proxy { method, _ ->
             check(method == "get") { "Unexpected DownloadRepository.$method" }
-            flowOf(downloads)
+            flowOf(ciphers.flatMap { cipher -> cipher.attachments.map { download(cipher, it) } })
         },
         downloadManager = proxy { method, _ ->
             check(method == "statusByTag") { "Unexpected DownloadManager.$method" }
@@ -174,6 +256,13 @@ class AttachmentsSelectAllFilterTest {
             val io: IO<Unit> = { removed += requests }
             io
         },
+        attachmentOffline = AttachmentOffline(
+            getStatus = constant(flowOf(OfflineAttachmentStatus.None)),
+            pin = constant(noopIo),
+            unpin = constant(noopIo),
+            retry = constant(noopIo),
+            getPolicy = constant(combine(offlineAll, offlineMaxSize, ::AttachmentsOfflineAll)),
+        ),
         canPreviewAttachment = constant(AttachmentPreviewPolicy.UnsupportedType),
         attachmentPreviewRouteFactory = AttachmentPreviewRouteFactoryDefault,
         vaultViewRouteFactory = VaultViewRouteFactoryDefault,
@@ -193,6 +282,14 @@ class AttachmentsSelectAllFilterTest {
         persisted.getOrPut("ciphers.filters") { MutableStateFlow(filter) }.value = filter
     }
 }
+
+private fun AttachmentsState.attachmentItems() = items
+    .filterIsInstance<AttachmentsState.Item.Attachment>()
+    .map { it.item }
+
+private fun AttachmentsState.attachmentIds() = attachmentItems()
+    .map { it.name }
+    .toSet()
 
 private val noopIo: IO<Unit> = {}
 
@@ -251,13 +348,14 @@ private fun testScreenScope(
 private fun attachment(
     id: String,
     cipherId: String,
+    size: Long = 16L,
 ) = DSecret.Attachment.Remote(
     id = id,
     url = "https://vault.example.com/$id",
     remoteCipherId = cipherId,
     fileName = id,
     keyBase64 = null,
-    size = 16L,
+    size = size,
 )
 
 private fun download(

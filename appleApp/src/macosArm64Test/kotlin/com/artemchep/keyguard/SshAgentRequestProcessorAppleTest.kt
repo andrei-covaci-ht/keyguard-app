@@ -38,6 +38,7 @@ import com.artemchep.keyguard.common.usecase.CipherUrlBroadCheck
 import com.artemchep.keyguard.common.usecase.CipherUrlDuplicateCheck
 import com.artemchep.keyguard.common.usecase.GetAutofillDefaultMatchDetection
 import com.artemchep.keyguard.common.usecase.GetBreaches
+import com.artemchep.keyguard.common.usecase.GetCheckPinPasswords
 import com.artemchep.keyguard.common.usecase.GetCiphers
 import com.artemchep.keyguard.common.usecase.GetEquivalentDomains
 import com.artemchep.keyguard.common.usecase.GetPasskeys
@@ -413,9 +414,9 @@ class SshAgentRequestProcessorAppleTest {
         )
 
         fun createSession() = MasterSession.Key(
-            masterKey = MasterKey(MasterKdfVersion.LATEST, ByteArray(32)),
+            masterKey = MasterKey(MasterKdfVersion.V1, ByteArray(32)),
             session = sessionKoin.get<VaultSessionFactory>()
-                .create(MasterKey(MasterKdfVersion.LATEST, ByteArray(32))),
+                .create(MasterKey(MasterKdfVersion.V1, ByteArray(32))),
             origin = MasterSession.Key.Authenticated,
             createdAt = Instant.parse("2024-01-01T00:00:00Z"),
         )
@@ -509,6 +510,9 @@ private fun unusedCipherFilterContext() = CipherFilterContext(
         ): Nothing = unusedFilterService()
     },
     getWatchtowerAlerts = object : GetWatchtowerAlerts {
+        override fun invoke(): Nothing = unusedFilterService()
+    },
+    getCheckPinPasswords = object : GetCheckPinPasswords {
         override fun invoke(): Nothing = unusedFilterService()
     },
 )
