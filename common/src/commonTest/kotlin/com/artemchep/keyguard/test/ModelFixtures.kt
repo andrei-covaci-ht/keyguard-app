@@ -7,8 +7,9 @@ import com.artemchep.keyguard.common.model.DSecret
 import com.artemchep.keyguard.common.model.DSend
 import com.artemchep.keyguard.common.model.DWatchtowerAlertType
 import com.artemchep.keyguard.core.store.bitwarden.BitwardenService
+import com.artemchep.keyguard.core.store.bitwarden.BitwardenToken
 import com.artemchep.keyguard.feature.home.settings.accounts.model.AccountType
-import com.artemchep.keyguard.ui.icons.generateAccentColors
+import com.artemchep.keyguard.common.model.generateAccentColors
 import kotlin.time.Instant
 
 internal val TEST_INSTANT: Instant = Instant.parse("2024-01-01T00:00:00Z")
@@ -126,6 +127,7 @@ internal fun createSend(
         hidden = false,
     ),
     file: DSend.File? = null,
+    item: DSend.Item? = null,
 ): DSend = DSend(
     id = id,
     accountId = accountId,
@@ -148,4 +150,33 @@ internal fun createSend(
     type = type,
     text = text,
     file = file,
+    item = item,
+)
+
+internal fun createBitwardenToken(
+    id: String = "account-1",
+    accessToken: String? = "access-token",
+    expirationDate: Instant = Instant.fromEpochSeconds(4_000_000_000L),
+    baseUrl: String = "https://vault.example.com",
+): BitwardenToken = BitwardenToken(
+    id = id,
+    key = BitwardenToken.Key(
+        masterKeyBase64 = "master-key",
+        passwordKeyBase64 = "password-key",
+        encryptionKeyBase64 = "encryption-key",
+        macKeyBase64 = "mac-key",
+    ),
+    token = accessToken?.let {
+        BitwardenToken.Token(
+            refreshToken = "refresh-token",
+            accessToken = it,
+            expirationDate = expirationDate,
+        )
+    },
+    user = BitwardenToken.User(
+        email = "user@example.com",
+    ),
+    env = BitwardenToken.Environment(
+        baseUrl = baseUrl,
+    ),
 )

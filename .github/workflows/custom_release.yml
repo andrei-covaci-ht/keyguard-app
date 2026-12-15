@@ -25,6 +25,7 @@ jobs:
   signing-check:
     name: Validate Android signing keystore
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -77,6 +78,7 @@ jobs:
   android:
     name: Release Android APK
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     needs: [signing-check]
     permissions:
       contents: read
@@ -85,7 +87,13 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref }}
           persist-credentials: false
+      # R8 needs more than the 4 GiB CI default. One in-process 8 GiB heap fits
+      # a 16 GiB runner; exit on the first OOM instead of hanging until the timeout.
       - uses: ./.github/actions/setup_gradle
+        with:
+          gradle-properties: |
+            kotlin.compiler.execution.strategy=in-process
+            org.gradle.jvmargs=-Xmx8g -Dfile.encoding=UTF-8 -XX:+ExitOnOutOfMemoryError
       - uses: ./.github/actions/setup_android_ndk
       - uses: ./.github/actions/setup_rust
         with:
@@ -94,6 +102,10 @@ jobs:
       - uses: ./.github/actions/prefetch_native
         with:
           profile: android
+      - name: Set up the release flavor and version
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+        run: bash .github/custom_release_properties.sh "$RELEASE_TAG"
       - name: Prepare persistent Android signing files
         shell: bash
         env:
@@ -160,6 +172,7 @@ jobs:
   wear:
     name: Release Wear APK
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     needs: [signing-check]
     permissions:
       contents: read
@@ -177,6 +190,10 @@ jobs:
       - uses: ./.github/actions/prefetch_native
         with:
           profile: android
+      - name: Set up the release flavor and version
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+        run: bash .github/custom_release_properties.sh "$RELEASE_TAG"
       - name: Prepare persistent Wear signing files
         shell: bash
         env:
@@ -210,7 +227,7 @@ jobs:
           apks=(wearApp/build/outputs/apk/none/release/*.apk)
           test "${#apks[@]}" -eq 1
           apk="${apks[0]}"
-          python3 scripts/verify_native_bundle.py android "$apk"
+          python3 scripts/verify_native_bundle.py wear "$apk"
           ./gradlew --no-parallel :wearApp:dependencies --configuration noneReleaseRuntimeClasspath > "$RUNNER_TEMP/wear-dependencies.txt"
           if grep -Eqi 'firebase-(analytics|crashlytics)|com\.google\.firebase:firebase-(analytics|crashlytics)' "$RUNNER_TEMP/wear-dependencies.txt"; then
             echo 'Firebase Analytics/Crashlytics found in the Wear runtime dependency graph.' >&2
@@ -241,6 +258,7 @@ jobs:
   macos:
     name: Release macOS ARM64 DMG
     runs-on: macos-15
+    timeout-minutes: 90
     needs: [android, wear]
     permissions:
       contents: read
@@ -258,10 +276,15 @@ jobs:
         with:
           profile: desktop
       - uses: ./.github/actions/setup_protobuf
+      - name: Set up the release flavor and version
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+        run: bash .github/custom_release_properties.sh "$RELEASE_TAG"
+      # The fork ships no Safari extension, so skip its pnpm/Xcode build.
       - name: Build unsigned Apple Silicon DMG
         run: |
-          ./gradlew --no-parallel :desktopApp:createReleaseDistributable -Pkeyguard.nativeCargo.cargoOffline=true
-          ./gradlew --no-parallel :desktopApp:packageReleaseDmg -x :desktopApp:createReleaseDistributable -Pkeyguard.nativeCargo.cargoOffline=true
+          ./gradlew --no-parallel :desktopApp:createReleaseDistributable -Pkeyguard.nativeCargo.cargoOffline=true -Pkeyguard.safariExtension=false
+          ./gradlew --no-parallel :desktopApp:packageReleaseDmg -x :desktopApp:createReleaseDistributable -Pkeyguard.nativeCargo.cargoOffline=true -Pkeyguard.safariExtension=false
       - name: Verify and name DMG
         shell: bash
         env:
@@ -294,6 +317,7 @@ jobs:
   publish:
     name: Publish GitHub Release
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs: [android, wear, macos]
     permissions:
       contents: write

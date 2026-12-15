@@ -32,9 +32,10 @@ fun rememberSettingsAutofillItems(
                 SettingPaneItem.Item(Setting.CREDENTIAL_PROVIDER),
             ),
         )
-        // Windows has only the passkey provider; the other options configure Android services.
-        if (CurrentPlatform is Platform.Desktop.Windows) {
-            return@remember persistentListOf(credential)
+        // Desktop fills through the browser extension, plus the passkey
+        // provider on Windows; the other options configure Android services.
+        if (CurrentPlatform is Platform.Desktop) {
+            return@remember desktopAutofillItems(credential)
         }
         persistentListOf(
             credential,
@@ -77,6 +78,47 @@ fun rememberSettingsAutofillItems(
                     SettingPaneItem.Item(Setting.AUTOFILL_PASSWORDS),
                 ),
             ),
+            autofillKeyboardGroup(),
         )
     }
 }
+
+/** Keyguard's fill keyboard, an Android input method. */
+private fun autofillKeyboardGroup() = SettingPaneItem.Group(
+    key = "autofill_keyboard",
+    list = persistentListOf(
+        SettingPaneItem.Item(Setting.AUTOFILL_KEYBOARD),
+        SettingPaneItem.Item(Setting.AUTOFILL_KEYBOARD_MOVE_TO_NEXT_FIELD),
+        SettingPaneItem.Item(Setting.AUTOFILL_KEYBOARD_SWITCH_BACK),
+    ),
+)
+
+private fun desktopAutofillItems(
+    credential: SettingPaneItem.Group,
+): ImmutableList<SettingPaneItem> = persistentListOf(
+    credential,
+    SettingPaneItem.Group(
+        key = "browser_extension",
+        list = persistentListOf(
+            SettingPaneItem.Item(Setting.BROWSER_EXTENSION_SETTINGS),
+        ),
+    ),
+    SettingPaneItem.Group(
+        key = "general",
+        list = persistentListOf(
+            SettingPaneItem.Item(Setting.AUTOFILL_DEFAULT_MATCH_DETECTION),
+        ),
+    ),
+    SettingPaneItem.Group(
+        key = "totp",
+        list = persistentListOf(
+            SettingPaneItem.Item(Setting.AUTOFILL_COPY_TOTP),
+        ),
+    ),
+    SettingPaneItem.Group(
+        key = "other",
+        list = persistentListOf(
+            SettingPaneItem.Item(Setting.AUTOFILL_BLOCK_URI),
+        ),
+    ),
+)

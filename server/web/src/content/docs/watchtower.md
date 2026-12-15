@@ -62,7 +62,7 @@ passwords also raise an alert.
 | --- | --- |
 | **Duplicate Items** | Items of the same type that look like copies. **Tolerance** on the check's screen sets how alike they must be, from **Min** to **Max**. Merge a group with **Merge into…**, as in [Merge duplicates](/docs/bulk-actions/#merge-duplicates). |
 | **Incomplete Items** | Items with a blank or placeholder name, such as `login` or `todo`, and items missing key data: a login without a username, an identity without a name, a card without a number, or an environment with an unset variable or invalid data. Items with custom fields or attachments, passkey-only logins and API-token-style items are skipped. |
-| **Expiring Items** | Payment cards that have expired or expire within three months. |
+| **Expiring Items** | Payment cards, driver's licenses and passports that have expired or expire within three months. |
 | **Unusable two-factor authentication** | Logins with a one-time password that Keyguard can't generate codes from, such as one with more than 9 digits. The item shows the stored value as is. |
 | **Unusable SSH certificates** | SSH keys whose certificate the [SSH agent](/docs/ssh-agent/) doesn't offer: it expired, isn't valid yet, is malformed, is a host certificate or is for another key. |
 | **Unusable GPG keys** | [GPG keys](/docs/gpg-keys/) that are revoked, expired or malformed, whose fingerprint doesn't match the key, that have no usable signing or decryption key, or whose GPG agent data is missing or inconsistent. |
@@ -82,6 +82,7 @@ card.
 
 | Setting | What it does |
 | --- | --- |
+| **Check PINs** | Includes passwords of up to 12 digits in the **Password strength** bar, weak password alerts and **Pwned Passwords**. Turn it off if you store PINs, such as for bank cards. Watchtower then skips them and doesn't send them to Have I Been Pwned. |
 | **Check for pwned passwords** | Runs **Pwned Passwords**. |
 | **Check for data breaches** | Runs **Vulnerable Accounts**. |
 | **Have I Been Pwned API token** | Your own Have I Been Pwned API key, for the item actions **Check the username in known data breaches** and **Check the email in known data breaches**. Without a key, these go through the breach check of your Bitwarden server, so KeePass-only vaults need one. |

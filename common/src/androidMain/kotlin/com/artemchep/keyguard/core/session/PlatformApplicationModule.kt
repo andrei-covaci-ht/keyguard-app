@@ -1,5 +1,9 @@
 package com.artemchep.keyguard.core.session
 
+import com.artemchep.keyguard.android.webview.AndroidWebViewProxy
+import com.artemchep.keyguard.common.service.attachment.offline.OfflineAttachmentDirProvider
+import com.artemchep.keyguard.common.service.attachment.offline.OfflineAttachmentDirProviderAndroid
+import com.artemchep.keyguard.common.service.backup.GoogleDriveBackupObjectStoreFactory
 import com.artemchep.keyguard.common.usecase.Fido2UnlockAvailability
 
 import android.app.Application
@@ -7,9 +11,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.getSystemService
+import com.artemchep.keyguard.android.autofill.AutofillFillContextStore
+import com.artemchep.keyguard.android.autofill.AutofillUrlBlockCheck
+import com.artemchep.keyguard.android.companion.CompanionBitwardenLoginDependencies
 import com.artemchep.keyguard.android.credentialexchange.CredentialExchangeImportTransportAndroid
 import com.artemchep.keyguard.android.downloader.journal.DownloadRepositoryImpl
-import com.artemchep.keyguard.android.downloader.journal.room.DownloadDatabaseManager
+import com.artemchep.keyguard.android.downloader.journal.database.DownloadDatabaseManager
 import com.artemchep.keyguard.android.notiifcation.NotificationRepositoryAndroid
 import com.artemchep.keyguard.billing.googlePlayPurchased
 import com.artemchep.keyguard.billing.hasGooglePlayServices
@@ -28,6 +35,10 @@ import com.artemchep.keyguard.common.service.backup.SelectableBackupObjectStoreF
 import com.artemchep.keyguard.common.service.backup.S3BackupObjectStoreFactory
 import com.artemchep.keyguard.common.service.backup.WebDavBackupObjectStoreFactory
 import com.artemchep.keyguard.common.service.biometrics.BiometricKeyRepository
+import com.artemchep.keyguard.common.service.browser.BrowserExtensionHost
+import com.artemchep.keyguard.common.service.browser.BrowserExtensionService
+import com.artemchep.keyguard.common.service.browser.BrowserExtensionStreams
+import com.artemchep.keyguard.common.service.browser.UnsupportedBrowserExtension
 import com.artemchep.keyguard.common.service.clipboard.ClipboardService
 import com.artemchep.keyguard.common.service.connectivity.ConnectivityService
 import com.artemchep.keyguard.common.service.credentialexchange.CredentialExchangeImportTransport
@@ -64,7 +75,6 @@ import com.artemchep.keyguard.common.service.text.TextService
 import com.artemchep.keyguard.common.usecase.BiometricStatusUseCase
 import com.artemchep.keyguard.common.usecase.CleanUpAttachment
 import com.artemchep.keyguard.common.usecase.ClearData
-import com.artemchep.keyguard.common.usecase.GetBarcodeImage
 import com.artemchep.keyguard.common.usecase.GetPurchased
 import com.artemchep.keyguard.common.usecase.YubiKeyUnlockAvailability
 import com.artemchep.keyguard.common.usecase.impl.CleanUpAttachmentImpl
@@ -100,12 +110,15 @@ import com.artemchep.keyguard.feature.auth.companion.CompanionAuthInitiatorAndro
 import com.artemchep.keyguard.feature.auth.companion.CompanionAuthReceiverAndroid
 import com.artemchep.keyguard.feature.auth.companion.CompanionAuthSecurityAndroid
 import com.artemchep.keyguard.feature.auth.companion.CompanionAuthTransportAndroid
+import com.artemchep.keyguard.feature.barcodetype.GetBarcodeImage
 import com.artemchep.keyguard.feature.navigation.NavigationModule
 import com.artemchep.keyguard.platform.LeContext
 import com.artemchep.keyguard.platform.LocalPath
 import com.artemchep.keyguard.provider.bitwarden.upload.PendingUploadDirProvider
 import com.artemchep.keyguard.provider.bitwarden.upload.PendingUploadDirProviderAndroid
 import com.artemchep.keyguard.util.io.toLocalPath
+import com.artemchep.keyguard.util.networkcost.AndroidNetworkCostMonitor
+import com.artemchep.keyguard.util.networkcost.NetworkCostMonitor
 import db_key_value.datastore.DataStoreKeyValueStore
 import db_key_value.datastore.encrypted.SecureDataStoreKeyValueStore
 import db_key_value.datastore.encrypted.SecureStorageCoordinator
@@ -114,7 +127,10 @@ import db_key_value.shared_prefs.encrypted.SecureSharedPrefsKeyValueStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.qualifier.named
+import org.koin.dsl.binds
 import org.koin.dsl.module
+import org.koin.plugin.module.dsl.factory
+import org.koin.plugin.module.dsl.single
 
 class CacheDirProviderAndroid(
     private val context: Context,
@@ -176,10 +192,14 @@ class PlatformApplicationModule {
                     webDavClientFactory = get(),
                 ),
                 s3Factory = get<S3BackupObjectStoreFactory>(),
+                googleDriveFactory = get<GoogleDriveBackupObjectStoreFactory>(),
             )
         }
         single<BiometricStatusUseCase> {
-            BiometricStatusUseCaseImpl(get())
+            BiometricStatusUseCaseImpl(
+                application = get(),
+                logRepository = get(),
+            )
         }
         single<BiometricKeyRepository> {
             BiometricKeyRepositoryAndroid()
@@ -193,6 +213,17 @@ class PlatformApplicationModule {
         single<KeychainRepository> {
             KeychainRepositoryNoOp()
         }
+        single<AndroidWebViewProxy> {
+            AndroidWebViewProxy(
+                state = get(),
+            )
+        }
+        // Only the desktop app serves browser extensions.
+        single { UnsupportedBrowserExtension } binds arrayOf(
+            BrowserExtensionService::class,
+            BrowserExtensionHost::class,
+            BrowserExtensionStreams::class,
+        )
         single<NotificationRepository> {
             NotificationRepositoryAndroid(
                 context = get(),
@@ -209,6 +240,11 @@ class PlatformApplicationModule {
         }
         single<PendingUploadDirProvider> {
             PendingUploadDirProviderAndroid(
+                context = get(),
+            )
+        }
+        single<OfflineAttachmentDirProvider> {
+            OfflineAttachmentDirProviderAndroid(
                 context = get(),
             )
         }
@@ -281,8 +317,14 @@ class PlatformApplicationModule {
                 security = get(),
             )
         }
+        factory<CompanionBitwardenLoginDependencies>()
         single<ConnectivityService> {
             ConnectivityServiceAndroid(
+                context = get<Application>(),
+            )
+        }
+        single<NetworkCostMonitor> {
+            AndroidNetworkCostMonitor(
                 context = get<Application>(),
             )
         }
@@ -384,6 +426,9 @@ class PlatformApplicationModule {
                 showMessage = get(),
             )
         }
+        // The autofill service writes it and the fill keyboard reads it.
+        single<AutofillFillContextStore>()
+        factory<AutofillUrlBlockCheck>()
         single<SubscriptionServiceAndroid> {
             SubscriptionServiceAndroid(
                 context = get(),

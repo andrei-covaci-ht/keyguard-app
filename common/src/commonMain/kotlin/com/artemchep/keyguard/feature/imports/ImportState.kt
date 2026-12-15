@@ -1,6 +1,7 @@
 package com.artemchep.keyguard.feature.imports
 
 import androidx.compose.runtime.Immutable
+import com.artemchep.keyguard.feature.auth.keepass.KeePassLoginState
 import com.artemchep.keyguard.common.service.backup.BackupStoreKind
 import com.artemchep.keyguard.feature.auth.common.TextFieldModel
 import com.artemchep.keyguard.feature.transfer.TransferItem
@@ -45,6 +46,10 @@ data class ImportState(
              * on a platform without a credential-transfer broker.
              */
             val onCredentialExchange: ((LeContext) -> Unit)?,
+            /**
+             * Opens the import of Google Authenticator export QR codes.
+             */
+            val onGoogleAuthenticator: () -> Unit,
             val formats: List<Format>,
             /**
              * The kinds of location a Keyguard backup can be read from.
@@ -59,6 +64,7 @@ data class ImportState(
             @Immutable
             data class Format(
                 val key: String,
+                val icon: ImportFormatIcon,
                 val title: String,
                 val text: String?,
                 val onClick: (() -> Unit)?,
@@ -82,6 +88,11 @@ data class ImportState(
         data class Password(
             val text: String,
             val password: TextFieldModel,
+            /**
+             * The key file, for a file that a key file unlocks along with,
+             * or instead of, the password; `null` for any other.
+             */
+            val keyFile: KeePassLoginState.FileItem? = null,
             val onConfirm: (() -> Unit)?,
             val onCancel: (() -> Unit)?,
         ) : Stage
@@ -214,6 +225,9 @@ data class ImportState(
         val otpCount: Int = 0,
         val cardCount: Int = 0,
         val identityCount: Int = 0,
+        val bankAccountCount: Int = 0,
+        val driversLicenseCount: Int = 0,
+        val passportCount: Int = 0,
         val noteCount: Int = 0,
         val sshKeyCount: Int = 0,
         val gpgKeyCount: Int = 0,

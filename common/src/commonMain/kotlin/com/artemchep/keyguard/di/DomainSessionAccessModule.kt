@@ -11,6 +11,8 @@ import com.artemchep.keyguard.common.service.session.BackupRunnerSessionAccess
 import com.artemchep.keyguard.common.service.session.CliAgentSessionAccess
 import com.artemchep.keyguard.common.service.session.GpgAgentSessionAccess
 import com.artemchep.keyguard.common.service.session.GpgAgentSessionDependencies
+import com.artemchep.keyguard.common.service.session.NetworkProxySessionAccess
+import com.artemchep.keyguard.common.service.session.OfflineAttachmentSessionAccess
 import com.artemchep.keyguard.common.service.session.PendingUsageHistorySessionAccess
 import com.artemchep.keyguard.common.service.session.SshAgentSessionAccess
 import com.artemchep.keyguard.common.service.session.SshAgentSessionDependencies
@@ -49,10 +51,13 @@ class DomainSessionAccessModule {
                         notificationsWorker = get(),
                         exposedAccountSyncer = get(),
                         sshAgentPublicKeySyncer = get(),
+                        urlBlockExposedSyncer = get(),
                         gpgPublicKeySyncer = get(),
                         gpgKeyserverRefreshWorker = get(),
-                        agentHistoryRetentionWorker = get(),
+                        historyRetentionWorker = get(),
                         licenseSyncer = get(),
+                        appLinkWorker = get(),
+                        offlineAttachmentReconciler = get(),
                     )
                 }
             }
@@ -69,11 +74,17 @@ class DomainSessionAccessModule {
         single<VaultLicenseSessionAccess> {
             VaultLicenseSessionAccess { key -> key.session.resolve { get() } }
         }
+        single<NetworkProxySessionAccess> {
+            NetworkProxySessionAccess { key -> key.session.resolve { get() } }
+        }
         single<BitwardenAttachmentSessionAccess> {
             BitwardenAttachmentSessionAccess { key -> key.session.resolve { get() } }
         }
         single<AttachmentSessionAccess> {
             AttachmentSessionAccess { key -> key.session.resolve { get() } }
+        }
+        single<OfflineAttachmentSessionAccess> {
+            OfflineAttachmentSessionAccess { key -> key.session.resolve { get() } }
         }
         single<BackupConfigSessionAccess> {
             BackupConfigSessionAccess { key -> key.session.resolve { get() } }
@@ -119,11 +130,11 @@ class DomainSessionAccessModule {
                         databaseManager = get(),
                         logRepository = get(),
                         syncSupervisor = get(),
+                        resetState = get(),
                         list = listOf(
                             get<WatchtowerInactivePasskey>(),
                             get<WatchtowerInactiveTfa>(),
                             get<WatchtowerDuplicateUris>(),
-                            get<WatchtowerBroadUris>(),
                             get<WatchtowerPasswordStrength>(),
                             get<WatchtowerSshKeyStrength>(),
                             get<WatchtowerSshCertificateUnusable>(),
@@ -131,11 +142,12 @@ class DomainSessionAccessModule {
                             get<WatchtowerGpgKeyUnusable>(),
                             get<WatchtowerWeakGpgKey>(),
                             get<WatchtowerGpgKeyPublishing>(),
+                            get<WatchtowerExpiring>(),
+                            get<WatchtowerIncomplete>(),
+                            get<WatchtowerUnsecureWebsite>(),
+                            get<WatchtowerBroadUris>(),
                             get<WatchtowerPasswordPwned>(),
                             get<WatchtowerWebsitePwned>(),
-                            get<WatchtowerIncomplete>(),
-                            get<WatchtowerExpiring>(),
-                            get<WatchtowerUnsecureWebsite>(),
                         ),
                         defaultDispatcher = Dispatchers.Default.limitedParallelism(1),
                         dbDispatcher = databaseDispatcher(),

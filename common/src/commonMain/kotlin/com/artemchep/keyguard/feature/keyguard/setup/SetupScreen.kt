@@ -1,6 +1,7 @@
 package com.artemchep.keyguard.feature.keyguard.setup
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,12 +11,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActionScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -50,17 +52,23 @@ import com.artemchep.keyguard.feature.biometric.BiometricPromptEffect
 import com.artemchep.keyguard.feature.home.vault.component.FlatItemLayoutExpressive
 import com.artemchep.keyguard.feature.keyguard.unlock.unlockScreenActionPadding
 import com.artemchep.keyguard.feature.keyguard.unlock.unlockScreenTitlePadding
+import com.artemchep.keyguard.feature.masterkdf.MasterKdfForm
 import com.artemchep.keyguard.res.*
 import com.artemchep.keyguard.res.Res
 import com.artemchep.keyguard.ui.AutofillButton
+import com.artemchep.keyguard.ui.ExpandedIfNotEmpty
 import com.artemchep.keyguard.ui.FlatItemLayout
 import com.artemchep.keyguard.ui.KeyguardLoadingIndicator
+import com.artemchep.keyguard.ui.LeMOdelBottomSheet
+import com.artemchep.keyguard.ui.OptionsButton
 import com.artemchep.keyguard.ui.OtherScaffold
 import com.artemchep.keyguard.ui.PasswordFlatTextField
 import com.artemchep.keyguard.ui.skeleton.SkeletonButton
 import com.artemchep.keyguard.ui.skeleton.SkeletonCheckbox
 import com.artemchep.keyguard.ui.skeleton.SkeletonText
 import com.artemchep.keyguard.ui.skeleton.SkeletonTextField
+import com.artemchep.keyguard.ui.theme.Dimens
+import com.artemchep.keyguard.ui.icons.KeyguardLogo
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -143,10 +151,56 @@ fun SetupScreen(
 ) {
     BiometricPromptEffect(setupState.sideEffects.showBiometricPromptFlow)
 
-    OtherScaffold {
+    OtherScaffold(
+        actions = {
+            OptionsButton(actions = setupState.actions)
+        },
+    ) {
         SetupContent(
             setupState = setupState,
         )
+    }
+    SetupKdfSheet(
+        setupState = setupState,
+    )
+}
+
+@Composable
+private fun SetupKdfSheet(
+    setupState: SetupState,
+) {
+    val updatedOnKdfExpandedChange by rememberUpdatedState(setupState.onKdfExpandedChange)
+    LeMOdelBottomSheet(
+        visible = setupState.kdfExpanded,
+        onDismissRequest = {
+            updatedOnKdfExpandedChange(false)
+        },
+    ) { contentPadding ->
+        val verticalScrollState = rememberScrollState()
+        Column(
+            modifier = Modifier
+                .verticalScroll(verticalScrollState)
+                .padding(contentPadding),
+        ) {
+            Text(
+                modifier = Modifier
+                    .padding(
+                        horizontal = Dimens.horizontalPadding,
+                        vertical = 8.dp,
+                    ),
+                text = stringResource(Res.string.advanced_options),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            MasterKdfForm(
+                modifier = Modifier
+                    .padding(
+                        start = Dimens.horizontalPadding,
+                        end = Dimens.horizontalPadding,
+                        bottom = Dimens.verticalPadding,
+                    ),
+                state = setupState.kdf,
+            )
+        }
     }
 }
 
@@ -261,6 +315,18 @@ fun ColumnScope.SetupContent(
             text = stringResource(Res.string.setup_button_create_vault),
         )
     }
+    ExpandedIfNotEmpty(
+        valueOrNull = setupState.kdfError,
+    ) { error ->
+        Text(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            text = error,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
 }
 
 @Composable
@@ -272,7 +338,7 @@ fun ColumnScope.SetupScreenCreateVaultTitle() {
             modifier = Modifier
                 .padding(top = 2.dp) // balance the icon
                 .size(18.dp),
-            imageVector = Icons.Outlined.Lock,
+            imageVector = Icons.Outlined.KeyguardLogo,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onBackground,
         )

@@ -1,0 +1,24 @@
+{
+  "request": {
+    "id": 1,
+    "type": "hello",
+    "protocol": 2,
+    "capabilities": [
+      "passkeys",
+      "save",
+      "email_aliases"
+    ]
+  },
+  "response": {
+    "id": 1,
+    "ok": true,
+    "protocol": 2,
+    "capabilities": [
+      "passkeys",
+      "save",
+      "email_aliases"
+    ],
+    "paired": true,
+    "vault": "locked"
+  }
+}

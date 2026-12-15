@@ -156,6 +156,23 @@
 -keepclassmembers class * implements com.artemchep.desktop.MacFilePromiseReader { <methods>; }
 -keepclassmembers class * implements com.artemchep.desktop.WindowsVirtualFileReader { <methods>; }
 -keepclassmembers class com.artemchep.desktop.WindowsVirtualFileEntry { <methods>; }
+# The Windows package identity bridge is looked up by its JNI export name.
+-keepclasseswithmembernames class com.artemchep.desktop.WindowsPackageIdentityJni { native <methods>; }
+# The native library of device-to-device sync binds to NativeWebrtcJni by
+# name, and WebRTC calls block, poll and close across threads. Keep its method
+# bodies as written, as for agent IPC above.
+-keep,allowshrinking,allowobfuscation class com.artemchep.keyguard.util.webrtc.** { *; }
+# Nucleus native libraries (tray, dark mode) call back into these by JNI name
+# and signature, so no bytecode calls them. The first two rules follow
+# Nucleus's own ProGuard defaults; the rest are the tray's callback interfaces.
+-keep class dev.nucleusframework.**Bridge { *; }
+-keep class dev.nucleusframework.core.runtime.JniExceptionReporter {
+    public static void report(java.lang.Throwable);
+}
+-keep interface dev.nucleusframework.tray.internal.linux.LinuxNativeBridge$ClickCallback { <methods>; }
+-keep interface dev.nucleusframework.tray.internal.macos.MacNativeBridge$ThemeChangeCallback { <methods>; }
+-keepclassmembers class * implements dev.nucleusframework.tray.internal.linux.LinuxNativeBridge$ClickCallback { <methods>; }
+-keepclassmembers class * implements dev.nucleusframework.tray.internal.macos.MacNativeBridge$ThemeChangeCallback { <methods>; }
 
 # OkHttp supports optional TLS providers and GraalVM native-image integrations
 # that are not part of the Desktop application runtime.

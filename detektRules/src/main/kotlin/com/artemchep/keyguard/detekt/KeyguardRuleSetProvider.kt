@@ -11,8 +11,10 @@ class KeyguardRuleSetProvider : RuleSetProvider {
         ruleSetId,
         listOf(
             ::AndroidIncompatibleListOperation,
+            ::ComposeFreeSource,
             ::MutablePersistedFlowTypeSafety,
             ::MutablePersistedFlowDuplicateKey,
+            ::NativeIdentifierName,
         ),
     )
 }

@@ -250,6 +250,7 @@ internal class CxfSecretMapper(
         secret.identity?.let { identity ->
             credentials += mapIdentityCredentials(identity, allowedTypes)
         }
+        credentials += mapDocumentCredentials(secret, allowedTypes)
         if (isAllowed(allowedTypes, CxfCredentialType.Note)) {
             mapNote(secret.notes)?.let(credentials::add)
         }
@@ -381,10 +382,12 @@ internal class CxfSecretMapper(
             null
         } else {
             try {
-                CxfCredential.SshKey(
-                    keyType = export.type.toCxfSshKeyType(),
-                    privateKey = PasskeyBase64.encodeToString(export.der),
-                )
+                export.type.toCxfSshKeyTypeOrNull()?.let { keyType ->
+                    CxfCredential.SshKey(
+                        keyType = keyType,
+                        privateKey = PasskeyBase64.encodeToString(export.der),
+                    )
+                }
             } finally {
                 export.der.fill(0)
             }
@@ -455,9 +458,32 @@ private fun gpgKeyLossCount(
     return if (holdsKeyMaterial) 1 else 0
 }
 
-private fun KeyPair.Type.toCxfSshKeyType(): String = when (this) {
+/**
+ * Maps the bank account, driver's license and passport of an item, in that
+ * order, each gated by [allowedTypes] and only emitted when non-empty. A bank
+ * account goes out as custom fields, as CXF has no bank-account credential.
+ */
+private fun mapDocumentCredentials(
+    secret: DSecret,
+    allowedTypes: Set<CxfCredentialType>,
+): List<CxfCredential> = buildList {
+    if (secret.bankAccount != null && isAllowed(allowedTypes, CxfCredentialType.CustomFields)) {
+        mapBankAccount(secret.bankAccount)?.let(::add)
+    }
+    if (secret.driversLicense != null && isAllowed(allowedTypes, CxfCredentialType.DriversLicense)) {
+        mapDriversLicense(secret.driversLicense)?.let(::add)
+    }
+    if (secret.passport != null && isAllowed(allowedTypes, CxfCredentialType.Passport)) {
+        mapPassport(secret.passport)?.let(::add)
+    }
+}
+
+private fun KeyPair.Type.toCxfSshKeyTypeOrNull(): String? = when (this) {
     KeyPair.Type.RSA -> NativeCryptoSsh.ALGORITHM_SSH_RSA
     KeyPair.Type.ED25519 -> NativeCryptoSsh.ALGORITHM_SSH_ED25519
+    // CXF carries SSH keys as PKCS#8. Keyguard does not support the PKCS#8
+    // form of this composite key.
+    KeyPair.Type.MLDSA44_ED25519 -> null
 }
 
 internal fun encodeIdToB64Url(

@@ -5,9 +5,19 @@ keyguard:
   AndroidIncompatibleListOperation:
     active: false
     severity: error
+  # Needs no type resolution, but only applies to the files that the custom-rules config
+  # includes. Enabled without them, it would flag every Compose file.
+  ComposeFreeSource:
+    active: false
+    severity: error
   MutablePersistedFlowTypeSafety:
     active: false
     severity: error
   MutablePersistedFlowDuplicateKey:
+    active: false
+    severity: error
+  # Needs no type resolution, but only applies to the source sets that compile for native,
+  # which the shared config includes. Enabled without them, it would flag JVM-only tests.
+  NativeIdentifierName:
     active: false
     severity: error

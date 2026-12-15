@@ -10,6 +10,117 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 internal object KeyguardVectors {
+    val AutoType: ImageVector by lazy {
+        icon(name = "KeyguardAutoType", autoMirror = false) {
+            addPath(
+                pathData = addPathNodes("M13 6H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M6 12h.25M10 12h.25M14 12h.25"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M16 3c2 0 3 1 3 3v12c0 2-1 3-3 3M22 3c-2 0-3 1-3 3m0 12c0 2 1 3 3 3"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+    }
+
+    val BrowserChrome: ImageVector by lazy {
+        icon(name = "KeyguardBrowserChrome", autoMirror = false) {
+            addPath(
+                pathData = addPathNodes("M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M12 8h9.17M15.46 14 10.88 21.94M8.54 14 3.95 6.06"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+    }
+
+    val BrowserEdge: ImageVector by lazy {
+        icon(name = "KeyguardBrowserEdge", autoMirror = false) {
+            addPath(
+                pathData = addPathNodes("M19.5 18.6A10 10 0 1 1 22 12c0 2.4-1.6 3.6-4 3.6h-6a3.4 3.4 0 1 1 3.1-4.8"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M3.1 16.5C4.5 11.8 7.8 8.8 12 8.8"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M8.6 12.2c0 4.5 2.5 8 7 9.1"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+    }
+
+    val BrowserFirefox: ImageVector by lazy {
+        icon(name = "KeyguardBrowserFirefox", autoMirror = false) {
+            addPath(
+                pathData = addPathNodes(
+                    "M11.2 11c-2.1-1-3.7-2.4-4.6-3.9L5.4 4.9C3.4 7.1 2.5 9.8 2.5 12.6a9.5 9.5 0 0 0 19 0" +
+                        "c0-2.6-.8-4.9-2.4-6.8-1.1-1.4-2.4-2.3-3.4-3.6-1.9 1.5-3.1 3.3-3.4 5.4",
+                ),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            addPath(
+                pathData = addPathNodes("M11.2 11c-2.1.2-3.5 1.3-3.5 3a4.5 4.5 0 0 0 9-.3c0-2.7-1.9-5.3-5.4-6"),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+    }
+
     val ConnectionTest: ImageVector by lazy {
         icon(name = "KeyguardConnectionTest", autoMirror = false) {
             addPath(
@@ -181,6 +292,30 @@ internal object KeyguardVectors {
                 strokeLineWidth = 2f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+    }
+
+    val Logo: ImageVector by lazy {
+        icon(name = "KeyguardLogo", autoMirror = false) {
+            addPath(
+                pathData = addPathNodes(
+                    "M12.65 2C16.27 2 19.2 4.93 19.2 8.54L19.2 11.6L16.58 11.6L16.58 8.54" +
+                        "C16.58 6.41 14.88 4.68 12.77 4.62L12.65 4.62L11.35 4.62C9.22 4.62 7.48 6.31 7.42 8.42" +
+                        "L7.42 8.54L7.42 11.6L4.8 11.6L4.8 8.54C4.8 4.93 7.73 2 11.35 2L12.65 2Z",
+                ),
+                fill = SolidColor(Color.Black),
+            )
+            addPath(
+                pathData = addPathNodes(
+                    "M18.32 10.29C19.26 10.29 20.02 11.02 20.07 11.94L20.07 12.03L20.07 16.1" +
+                        "C20.07 19.63 17.2 22.5 13.67 22.5L10.33 22.5C6.8 22.5 3.93 19.63 3.93 16.1L3.93 12.03" +
+                        "C3.93 11.07 4.71 10.29 5.68 10.29L18.32 10.29Z" +
+                        "M12 12.9C10.67 12.9 9.6 13.93 9.6 15.19C9.6 16.11 10.16 16.9 10.97 17.26L10.97 18.79" +
+                        "C10.97 19.15 11.26 19.45 11.62 19.45L12.38 19.45C12.74 19.45 13.03 19.15 13.03 18.79" +
+                        "L13.03 17.26C13.84 16.9 14.4 16.11 14.4 15.19C14.4 13.93 13.33 12.9 12 12.9Z",
+                ),
+                fill = SolidColor(Color.Black),
             )
         }
     }

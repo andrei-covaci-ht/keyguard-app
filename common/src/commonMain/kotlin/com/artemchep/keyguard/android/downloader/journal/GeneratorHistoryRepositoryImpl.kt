@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.time.Instant
 
 @Serializable
 data class KeyPairEntity(
@@ -50,6 +51,7 @@ data class KeyPairEntity(
         ): Type = when (model) {
             KeyPair.Type.RSA -> Type.RSA
             KeyPair.Type.ED25519 -> Type.ED25519
+            KeyPair.Type.MLDSA44_ED25519 -> Type.MLDSA44_ED25519
         }
 
         context(base64Service: Base64Service)
@@ -70,6 +72,9 @@ data class KeyPairEntity(
 
         @SerialName("ed25519")
         ED25519,
+
+        @SerialName("mldsa44-ed25519")
+        MLDSA44_ED25519,
     }
 
     @Serializable
@@ -94,6 +99,7 @@ fun KeyPairEntity.toDomain(): KeyParameterRawZero {
 private fun KeyPairEntity.Type.toDomain() = when (this) {
     KeyPairEntity.Type.RSA -> KeyPair.Type.RSA
     KeyPairEntity.Type.ED25519 -> KeyPair.Type.ED25519
+    KeyPairEntity.Type.MLDSA44_ED25519 -> KeyPair.Type.MLDSA44_ED25519
 }
 
 context(base64Service: Base64Service)
@@ -184,6 +190,11 @@ class GeneratorHistoryRepositoryImpl(
                 isSshKey = model.isSshKey,
                 isGpgKey = model.isGpgKey,
             )
+        }
+
+    override fun removeOlderThan(cutoff: Instant): IO<Unit> =
+        daoEffect { dao ->
+            dao.deleteOlderThan(cutoff)
         }
 
     override fun removeAll(): IO<Unit> =

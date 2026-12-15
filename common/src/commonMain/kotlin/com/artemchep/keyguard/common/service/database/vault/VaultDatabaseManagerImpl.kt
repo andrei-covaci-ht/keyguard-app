@@ -19,8 +19,10 @@ import com.artemchep.keyguard.common.model.CliAgentUsageHistoryRequestType
 import com.artemchep.keyguard.common.model.CliAgentUsageHistoryResponseType
 import com.artemchep.keyguard.common.model.SshUsageHistoryRequestType
 import com.artemchep.keyguard.common.model.SshUsageHistoryResponseType
+import com.artemchep.keyguard.common.service.attachment.offline.AttachmentOfflineKeptBy
 import com.artemchep.keyguard.common.service.database.DatabaseSqlManager
 import com.artemchep.keyguard.common.service.database.EnumCodeToLongAdapter
+import com.artemchep.keyguard.common.service.database.EnumCodeToStringAdapter
 import com.artemchep.keyguard.common.service.database.InstantToLongAdapter
 import com.artemchep.keyguard.common.service.database.ObjectToStringAdapter
 import com.artemchep.keyguard.common.service.logging.LogRepository
@@ -33,6 +35,7 @@ import com.artemchep.keyguard.core.store.bitwarden.BitwardenOrganization
 import com.artemchep.keyguard.core.store.bitwarden.BitwardenProfile
 import com.artemchep.keyguard.core.store.bitwarden.BitwardenSend
 import com.artemchep.keyguard.core.store.bitwarden.ServiceToken
+import com.artemchep.keyguard.data.AttachmentOffline
 import com.artemchep.keyguard.data.BarcodeUsageHistory
 import com.artemchep.keyguard.data.CipherFilter
 import com.artemchep.keyguard.data.CipherUsageHistory
@@ -60,6 +63,7 @@ import com.artemchep.keyguard.data.bitwarden.Send
 import com.artemchep.keyguard.data.pwnage.AccountBreach
 import com.artemchep.keyguard.data.pwnage.PasswordBreach
 import com.artemchep.keyguard.provider.bitwarden.entity.HibpBreachGroup
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
@@ -77,6 +81,7 @@ class VaultDatabaseManagerImpl(
     private val json: Json,
     private val sqlManager: DatabaseSqlManager<Database>,
     masterKey: MasterKey,
+    private val mutationDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : VaultDatabaseManager {
     companion object {
         private const val TAG = "DatabaseManager"
@@ -164,6 +169,11 @@ class VaultDatabaseManagerImpl(
                     privilegedAppAdapter = PrivilegedApp.Adapter(
                         createdAtAdapter = InstantToLongAdapter,
                     ),
+                    attachmentOfflineAdapter = AttachmentOffline.Adapter(
+                        keptByAdapter = EnumCodeToStringAdapter(AttachmentOfflineKeptBy::of) { it.code },
+                        createdAtAdapter = InstantToLongAdapter,
+                        cachedAtAdapter = InstantToLongAdapter,
+                    ),
                 )
             }
             val callbacks = arrayOf(
@@ -219,24 +229,15 @@ class VaultDatabaseManagerImpl(
         tag: String,
         block: suspend (Database) -> T,
     ) = dbIo
-        .effectMap(Dispatchers.IO) { db ->
-            logRepository.add(
-                tag = TAG,
-                message = "Adding '$tag' database lock.",
-            )
-            mutex.lock()
-            try {
-                block(db.database)
-            } finally {
+        .effectMap(mutationDispatcher) { db ->
+            logRepository.add(tag = TAG, message = "Adding '$tag' database lock.")
+            mutex.withLock {
                 try {
-                    withContext(NonCancellable) {
-                        logRepository.add(
-                            tag = TAG,
-                            message = "Removing '$tag' database lock.",
-                        )
-                    }
+                    block(db.database)
                 } finally {
-                    mutex.unlock()
+                    withContext(NonCancellable) {
+                        logRepository.add(tag = TAG, message = "Removing '$tag' database lock.")
+                    }
                 }
             }
         }
@@ -246,11 +247,8 @@ class VaultDatabaseManagerImpl(
      * new database manager with a new master key.
      */
     override fun changePassword(newMasterKey: MasterKey) = dbIo
-        .effectMap(Dispatchers.IO) { db ->
-            mutex.withLock {
-                db.changePassword(newMasterKey)
-                    .bind()
-            }
+        .effectMap(mutationDispatcher) { db ->
+            mutex.withLock { db.changePassword(newMasterKey).bind() }
         }
 }
 

@@ -93,6 +93,12 @@ sealed interface VaultViewItem {
         val trailing: (@Composable RowScope.() -> Unit)? = null,
         val badge: Badge? = null,
         /**
+         * A count shown next to the action, for the platforms
+         * that can not render the [leading], such as the native
+         * Apple apps.
+         */
+        val counter: Int? = null,
+        /**
          * List of the callable actions appended
          * to the item.
          */
@@ -111,6 +117,7 @@ sealed interface VaultViewItem {
     data class Link(
         override val id: String,
         val presentation: VaultItemPresentation?,
+        val elevation: Dp = 0.dp,
         val shapeState: Int = ShapeState.ALL,
         val onClick: (() -> Unit)? = null,
     ) : VaultViewItem, Groupable<Link> {
@@ -256,6 +263,9 @@ sealed interface VaultViewItem {
         companion object;
 
         sealed interface Content {
+            /** The text of the note. */
+            val text: String
+
             companion object {
                 fun of(
                     parser: MarkdownParser,
@@ -266,7 +276,10 @@ sealed interface VaultViewItem {
                         kotlin.runCatching {
                             val data = text.trimIndent()
                             val document = parser.parse(data)
-                            Markdown(document)
+                            Markdown(
+                                document = document,
+                                text = text,
+                            )
                         }.getOrNull()
                     } else {
                         null
@@ -275,10 +288,12 @@ sealed interface VaultViewItem {
 
             data class Markdown(
                 val document: MarkdownDocument,
+                /** The text the [document] was parsed from. */
+                override val text: String,
             ) : Content
 
             data class Text(
-                val text: String,
+                override val text: String,
             ) : Content
         }
     }
@@ -286,6 +301,13 @@ sealed interface VaultViewItem {
     data class Spacer(
         override val id: String,
         val height: Dp,
+    ) : VaultViewItem {
+        companion object
+    }
+
+    /** A line that sets the rows before it apart from the rows after it. */
+    data class Divider(
+        override val id: String,
     ) : VaultViewItem {
         companion object
     }

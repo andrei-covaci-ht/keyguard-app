@@ -23,13 +23,21 @@ import com.artemchep.keyguard.platform.WindowRev
 import java.awt.Dialog.ModalityType
 import java.awt.Window
 
+/**
+ * A popup window, on screen for as long as it is in the composition.
+ *
+ * There is no way to hide it and keep it composed, on purpose. A hidden
+ * window is never drawn, so its composition waits for a frame that does
+ * not come, and until then Compose keeps every state that changes in the
+ * app, together with the screens these states belong to. To hide the
+ * window, take it out of the composition.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Suppress("LongMethod") // Keep the platform dispatch and forwarded window options together.
 @Composable
 internal fun PopupComposeWindow(
     onCloseRequest: () -> Unit,
     state: WindowState = rememberWindowState(),
-    visible: Boolean = true,
     title: String = "Untitled",
     icon: Painter? = null,
     decoration: WindowDecoration = WindowDecoration.SystemDefault,
@@ -37,7 +45,7 @@ internal fun PopupComposeWindow(
     resizable: Boolean = true,
     enabled: Boolean = true,
     focusable: Boolean = true,
-    focusRequestKey: Any? = visible,
+    focusRequestKey: Any? = true,
     focusTag: String = title,
     focusRequestId: Any? = focusRequestKey,
     onFocusAcquired: () -> Unit = {},
@@ -47,14 +55,17 @@ internal fun PopupComposeWindow(
     onKeyEvent: (KeyEvent) -> Boolean = { false },
     content: @Composable DialogWindowScope.() -> Unit,
 ) {
+    // Transparent windows stay black with the NVIDIA driver under
+    // XWayland (#1454), so popups are opaque in Linux Wayland sessions.
+    val effectiveTransparent = transparent && !isLinuxWaylandSession
     if (CurrentPlatform is Platform.Desktop.MacOS) {
         MacOwnerlessPopupComposeWindow(
             onCloseRequest = onCloseRequest,
             state = state,
-            visible = visible,
+            visible = true,
             title = title,
             decoration = decoration,
-            transparent = transparent,
+            transparent = effectiveTransparent,
             resizable = resizable,
             enabled = enabled,
             focusable = focusable,
@@ -77,11 +88,10 @@ internal fun PopupComposeWindow(
     SwingDialog(
         onCloseRequest = onCloseRequest,
         state = dialogState,
-        visible = visible,
         title = title,
         icon = icon,
         decoration = decoration,
-        transparent = transparent,
+        transparent = effectiveTransparent,
         resizable = resizable,
         enabled = enabled,
         focusable = focusable,
@@ -92,7 +102,7 @@ internal fun PopupComposeWindow(
         init = { dialog ->
             dialog.initPopupComposeDialog(
                 decoration = decoration,
-                transparent = transparent,
+                transparent = effectiveTransparent,
                 resizable = resizable,
                 enabled = enabled,
                 focusable = focusable,
@@ -103,7 +113,7 @@ internal fun PopupComposeWindow(
     ) {
         WindowFocusRequestEffect(
             window = window,
-            visible = visible && focusable,
+            visible = focusable,
             requestKey = focusRequestKey,
             tag = focusTag,
             requestId = focusRequestId,

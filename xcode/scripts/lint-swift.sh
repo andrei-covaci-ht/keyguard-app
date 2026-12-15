@@ -21,8 +21,12 @@ appleUi/Package.swift \
 appleUi/Sources \
 appleUi/Tests \
 appleAutofill \
+browserExtension/safari \
 iosApp/iosApp \
 macosApp/macosApp \
+integration/iosNativeE2eTest/Host \
+integration/iosNativeE2eTest/SSHReceiver \
+integration/iosNativeE2eTest/Tests \
 xcode/BillingTests \
 xcode/PrivacyTests"
 

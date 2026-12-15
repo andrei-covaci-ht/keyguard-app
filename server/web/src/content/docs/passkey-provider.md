@@ -5,7 +5,7 @@ section: autofill
 type: how-to
 order: 30
 platforms: [android, windows]
-related: [passkeys, autofill, troubleshoot-autofill]
+related: [passkeys, autofill, browser-extension, troubleshoot-autofill]
 ---
 
 To create and use passkeys from your vault in apps and browsers, register
@@ -18,10 +18,12 @@ Keyguard as the system's passkey provider.
 | Android | Android 14 or later, on a device with credential provider support |
 | Windows | Windows 11 with support for third-party passkey providers, and Keyguard from the Microsoft Store or an MSIX package |
 
+In desktop browsers, the [browser extension](/docs/browser-extension/#use-passkeys)
+can answer passkey requests instead, without this registration.
+
 ## Register Keyguard
 
-### Android
-
+:::platform{android #android}
 1. In Keyguard, open **Settings > Autofill**.
 2. Select **Credential provider**. Android opens its passwords and passkeys
    settings.
@@ -29,9 +31,9 @@ Keyguard as the system's passkey provider.
 
 **Passkeys support** and **Passwords support**, in **Settings > Autofill**,
 set which requests Keyguard answers. Both are on by default.
+:::
 
-### Windows
-
+:::platform{windows #windows}
 1. In Keyguard, open **Settings > Autofill**.
 2. Turn on **Passkeys**. Keyguard asks to let Windows store the websites and
    account names of your passkeys. Private keys stay in your vault.
@@ -40,6 +42,7 @@ set which requests Keyguard answers. Both are on by default.
 4. Select **Open passkey settings**. Windows opens its passkey settings.
 5. Turn on **Keyguard**. In Keyguard, the switch reads "Keyguard can save and
    use passkeys."
+:::
 
 ## Create a passkey
 
@@ -54,6 +57,28 @@ set which requests Keyguard answers. Both are on by default.
 1. On the website or in the app, choose to sign in with a passkey.
 2. In the system prompt, select a passkey from Keyguard.
 3. If Keyguard is locked, unlock it.
+
+:::platform{android description="Use passkeys on a nearby computer."}
+You can also use passkeys on a nearby computer without installing
+Keyguard there. Open the vault menu and select **Use passkeys on another device**. Choose
+**Use another device** in the computer's passkey prompt, scan its QR code in
+Keyguard, select a passkey or choose where to save a new one, and verify your
+identity. Both devices need internet access and Bluetooth. This flow supports sign-in,
+passkey creation, and PRF.
+
+Before scanning, choose **Relay server**. Google is the default. You can also
+choose **Keyguard**, Apple (experimental), or **Custom**. Requests are encrypted
+between the phone and computer. The relay can see connection times and IP addresses.
+
+For a custom relay, enter the domain ID (256 to 65535) from your relay operator.
+Check that the displayed hostname matches the operator's hostname, then tap
+**Save**. Both devices must be able to reach that hostname. A URL alone won't work.
+To run your own relay, see the
+[relay's self-hosting guide](https://github.com/AChep/keyguard-app/blob/master/server/relay/README.md#self-hosting-with-docker).
+
+Keyguard remembers your choice. To edit the ID, select **Custom** again. If the
+connection fails, you can switch relays and scan a new QR code.
+:::
 
 ## Verify
 

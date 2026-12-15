@@ -12,11 +12,13 @@ import com.artemchep.keyguard.common.usecase.CipherUrlBroadCheck
 import com.artemchep.keyguard.common.usecase.CipherUrlDuplicateCheck
 import com.artemchep.keyguard.common.usecase.GetAutofillDefaultMatchDetection
 import com.artemchep.keyguard.common.usecase.GetBreaches
+import com.artemchep.keyguard.common.usecase.GetCheckPinPasswords
 import com.artemchep.keyguard.common.usecase.GetEquivalentDomains
 import com.artemchep.keyguard.common.usecase.GetPasskeys
 import com.artemchep.keyguard.common.usecase.GetTwoFa
 import com.artemchep.keyguard.common.usecase.GetWatchtowerAlerts
 import com.artemchep.keyguard.provider.bitwarden.entity.HibpBreachGroup
+import com.artemchep.keyguard.test.TestGetCheckPinPasswords
 import kotlin.time.Instant
 
 /** Pure filters must not resolve unrelated services; tests opt into only the services they use. */
@@ -43,12 +45,7 @@ internal fun testCipherFilterContext(
             equivalentDomains: EquivalentDomainsBuilder,
         ): Nothing = unusedFilterService()
     },
-) = CipherFilterContext(
-    checkPasswordSetLeak = checkPasswordSetLeak,
-    cipherSshKeyWeakCheck = cipherSshKeyWeakCheck,
-    getAutofillDefaultMatchDetection = getAutofillDefaultMatchDetection,
-    equivalentDomainsBuilderFactory = equivalentDomainsBuilderFactory,
-    cipherBreachCheck = object : CipherBreachCheck {
+    cipherBreachCheck: CipherBreachCheck = object : CipherBreachCheck {
         override fun invoke(
             cipher: DSecret,
             breaches: HibpBreachGroup,
@@ -56,9 +53,17 @@ internal fun testCipherFilterContext(
             equivalentDomains: EquivalentDomains,
         ): Nothing = unusedFilterService()
     },
-    getBreaches = object : GetBreaches {
+    getBreaches: GetBreaches = object : GetBreaches {
         override fun invoke(forceRefresh: Boolean): Nothing = unusedFilterService()
     },
+    getCheckPinPasswords: GetCheckPinPasswords = TestGetCheckPinPasswords(true),
+) = CipherFilterContext(
+    checkPasswordSetLeak = checkPasswordSetLeak,
+    cipherSshKeyWeakCheck = cipherSshKeyWeakCheck,
+    getAutofillDefaultMatchDetection = getAutofillDefaultMatchDetection,
+    equivalentDomainsBuilderFactory = equivalentDomainsBuilderFactory,
+    cipherBreachCheck = cipherBreachCheck,
+    getBreaches = getBreaches,
     cipherIncompleteCheck = object : CipherIncompleteCheck {
         override fun invoke(cipher: DSecret): Nothing = unusedFilterService()
     },
@@ -90,6 +95,7 @@ internal fun testCipherFilterContext(
     getWatchtowerAlerts = object : GetWatchtowerAlerts {
         override fun invoke(): Nothing = unusedFilterService()
     },
+    getCheckPinPasswords = getCheckPinPasswords,
 )
 
 private fun unusedFilterService(): Nothing = error("This filter must not use an unrelated service")

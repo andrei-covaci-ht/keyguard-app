@@ -1,7 +1,6 @@
 package com.artemchep.keyguard.apple.lists
 
 import com.artemchep.keyguard.common.service.logging.LogLevel
-import com.artemchep.keyguard.apple.KeyguardCore
 import com.artemchep.keyguard.apple.model.VaultActionSnapshot
 
 /** One entry of the system AutoFill (QuickType) index. */
@@ -20,7 +19,7 @@ data class AutofillCredentialSnapshot(
 
 /**
  * One matched login for the AutoFill manual picker (`prepareCredentialList`), one
- * entry per cipher. [recordId] round-trips back to [KeyguardCore.loadAutofillCredential].
+ * entry per cipher. [recordId] round-trips back to [KeyguardAutofillCore.loadAutofillCredential].
  */
 data class AutofillSuggestionSnapshot(
     val recordId: String,
@@ -33,7 +32,7 @@ data class AutofillSuggestionSnapshot(
 /**
  * One passkey to register in the system index (`ASPasskeyCredentialIdentity`), one per
  * stored FIDO2 credential. [recordId] (`accountId|cipherId|credentialId`) round-trips
- * back to [KeyguardCore.assertPasskey]. [credentialId] / [userHandle] are raw bytes.
+ * back to [KeyguardAutofillCore.assertPasskey]. [credentialId] / [userHandle] are raw bytes.
  */
 data class PasskeyIdentitySnapshot(
     val recordId: String,
@@ -163,6 +162,8 @@ data class PasswordHistorySnapshot(
     val selectionCount: Int = 0,
     val selectionActions: List<VaultActionSnapshot> = emptyList(),
     val actions: List<VaultActionSnapshot> = emptyList(),
+    /** Handler id of "Select all"; null when nothing or everything is selected. */
+    val selectionSelectAllActionId: String? = null,
 ) {
     companion object {
         val empty = PasswordHistorySnapshot(
@@ -226,9 +227,16 @@ data class LogsItemSnapshot(
     val time: String?,
 )
 
+/**
+ * [recording] is whether new logs are kept in memory. [canToggleRecording] and [canExport]
+ * tell whether [LogsSession.toggleRecording] and [LogsSession.export] do anything.
+ */
 data class LogsSnapshot(
     val loaded: Boolean,
     val items: List<LogsItemSnapshot>,
+    val recording: Boolean = false,
+    val canToggleRecording: Boolean = false,
+    val canExport: Boolean = false,
 ) {
     companion object {
         val empty = LogsSnapshot(loaded = false, items = emptyList())
@@ -236,9 +244,9 @@ data class LogsSnapshot(
 }
 
 /**
- * For blocked URLs [subtitle] is the matched URI and [detail] the block mode; for URL overrides [subtitle] is
- * the regex and [detail] the command. Each [actions] id routes back through
- * [ListSession.invokeItemAction].
+ * For blocked URLs [subtitle] is the matched URI and [detail] the block mode, plus the scope of a Saving only
+ * rule; for URL overrides [subtitle] is the regex and [detail] the command. Each [actions] id routes back
+ * through [ListSession.invokeItemAction].
  */
 data class UrlRuleItemSnapshot(
     val id: String,
@@ -261,6 +269,8 @@ data class UrlRuleListSnapshot(
     val hasPrimaryAction: Boolean = false,
     val selectionCount: Int = 0,
     val selectionActions: List<VaultActionSnapshot> = emptyList(),
+    /** Handler id of "Select all"; null when nothing or everything is selected. */
+    val selectionSelectAllActionId: String? = null,
 ) {
     companion object {
         val empty = UrlRuleListSnapshot(

@@ -17,8 +17,8 @@ and how Keyguard uses keyservers.
 - On a Bitwarden server, a GPG key item is a secure note with custom fields.
   [Custom field conventions](/docs/item-extras/) lists them.
 - Keyguard stores an imported private key without its passphrase. It asks for
-  the passphrase once, during import. From then on, the vault's encryption
-  protects the key.
+  the passphrase during import, and again for each subkey that has its own
+  passphrase. From then on, the vault's encryption protects the key.
 
 ## Certificate versions
 
@@ -90,8 +90,15 @@ Keyguard recognizes these public-key algorithms by their OpenPGP algorithm IDs.
 | ECDH | Elliptic-curve encryption |
 | X25519, X448 | RFC 9580 native encryption |
 | Ed448 | RFC 9580 native signing |
+| ML-DSA-65+Ed25519, ML-DSA-87+Ed448 | RFC 9980 post-quantum signing |
+| SLH-DSA-SHAKE-128s, SLH-DSA-SHAKE-128f, SLH-DSA-SHAKE-256s | RFC 9980 post-quantum signing; Keyguard verifies but doesn't sign |
+| ML-KEM-768+X25519, ML-KEM-1024+X448 | RFC 9980 post-quantum encryption |
 
-Keyguard shows any other algorithm generically.
+Keyguard shows any other algorithm generically. GnuPG's Kyber keys (algorithm
+ID 8) are not supported. Post-quantum keys have no keygrip, so the
+[GPG agent](/docs/gpg-agent/) can't use them. They work in
+[GPG tools](/docs/gpg-tools/) and when you
+[import a pass store](/docs/migrating/#import-a-pass-store).
 
 ## Import
 
@@ -101,7 +108,7 @@ instead, use the [Generator](/docs/generator/).
 | Input | Result |
 | --- | --- |
 | Public key | Stored as a certificate |
-| Private key | Stored with its certificate. For a passphrase-protected key, Keyguard asks for the passphrase and reports a wrong one. |
+| Private key | Stored with its certificate. For a passphrase-protected key, Keyguard asks for the passphrase and reports a wrong one. If a subkey has its own passphrase, Keyguard asks for it next. |
 | The certificate already in the item | Merged. Existing secret material, certifications and revocations stay. |
 | A different certificate, or malformed data | Rejected. The item doesn't change. |
 | More than one key in a file | Rejected. Import the keys one at a time. |

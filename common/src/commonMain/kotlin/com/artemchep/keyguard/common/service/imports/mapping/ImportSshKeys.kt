@@ -63,7 +63,12 @@ internal fun KeyPair.toImportedSshKey(): CreateRequest.SshKey = CreateRequest.Ss
     fingerprint = publicKey.fingerprint,
 )
 
-private fun SshKeyImportService.importOrNull(
+/**
+ * Reads the private key in [content] with the [passphrase] only, or `null` if
+ * the import fails. The [content] is not cleared. Callers bound their own
+ * input: a CXF key on its base64url form, which grows once wrapped into a PEM.
+ */
+internal fun SshKeyImportService.importOrNull(
     content: ByteArray,
     passphrase: String?,
 ): SshKeyImportResult? = runCatchingNonFatal {

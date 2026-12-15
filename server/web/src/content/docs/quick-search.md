@@ -5,7 +5,7 @@ section: autofill
 type: feature
 order: 60
 platforms: [linux, macos, windows]
-related: [search, shortcuts, appearance]
+related: [search, shortcuts, behavior]
 ---
 
 Quick search finds an item from any app on desktop. It copies the item's
@@ -14,13 +14,14 @@ queries as [Search](/docs/search/).
 
 ### Before you begin
 
-Keyguard must be running. To keep it running after you close its window, turn
-on [Close to system tray](/docs/appearance/#close-to-system-tray).
+Keyguard must be running. Closing its window keeps it running while
+[Close to system tray](/docs/behavior/#close-to-system-tray) is on.
 
 ## Open Quick search
 
-Press Ctrl+Shift+Space (Cmd+Shift+Space on macOS) in any app. If the vault is
-locked, Quick search asks you to unlock it.
+Press Ctrl+Shift+Space in any app. On macOS, press Cmd+Option+\\, or
+Cmd+Shift+Space on macOS 26 and earlier. If the vault is locked, Quick search
+asks you to unlock it.
 
 Quick search closes when it loses focus, or when you press Esc with an empty
 search field.
@@ -37,7 +38,7 @@ closes Quick search. See [Keyboard shortcuts](/docs/shortcuts/).
 ## Auto-type a login
 
 1. In the other app, place the cursor in the username field.
-2. Press Ctrl+Shift+Space (Cmd+Shift+Space on macOS).
+2. Press the Quick search shortcut.
 3. Find the login, then press Ctrl+T (Cmd+T on macOS).
 
 Keyguard types the username, Tab, then the password. It never presses Enter.
@@ -45,18 +46,18 @@ Keyguard types the username, Tab, then the password. It never presses Enter.
 To type one value, press Ctrl+Shift+T (Cmd+Shift+T on macOS), then 1 for the
 username, 2 for the password or 3 for the one-time password.
 
-Keyguard types into the app that was in front when you pressed
-Ctrl+Shift+Space. It does this once: for the next auto-type, press the shortcut
+Keyguard types into the app that was in front when you pressed the Quick
+search shortcut. It does this once: for the next auto-type, press the shortcut
 again. Typing stops if you press a key or a mouse button, or switch windows.
 
-### macOS
-
+:::platform{macos #macos}
 Auto-type needs Accessibility access. The first auto-type opens the system
 prompt.
 
 1. In **System Settings > Privacy & Security > Accessibility**, turn on
    Keyguard.
-2. Switch to the other app and press Cmd+Shift+Space again.
+2. Switch to the other app and press the Quick search shortcut again.
+:::
 
 ## Results
 
@@ -80,7 +81,7 @@ email, phone number or public key.
 
 ## Auto-type speed
 
-**Settings > Other > Auto-type speed** sets the pauses between typed
+**Settings > Behavior > Auto-type speed** sets the pauses between typed
 characters. Slow apps can drop characters at **Fast**.
 
 | Speed | Before the first character | Between characters | After Tab |
@@ -103,7 +104,7 @@ Keyguard keeps them in the database.
 ### "Accessibility access required"
 
 macOS hasn't given Keyguard Accessibility access. Turn it on as in
-[macOS](#macos).
+[Auto-type a login](#auto-type-a-login).
 
 ### "Could not focus the destination"
 

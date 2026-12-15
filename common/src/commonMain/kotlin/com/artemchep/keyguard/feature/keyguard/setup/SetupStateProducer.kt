@@ -1,5 +1,7 @@
 package com.artemchep.keyguard.feature.keyguard.setup
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import arrow.core.Either
 import arrow.core.None
@@ -13,19 +15,27 @@ import com.artemchep.keyguard.common.io.ioEffect
 import com.artemchep.keyguard.common.io.ioRaise
 import com.artemchep.keyguard.common.model.BiometricAuthPrompt
 import com.artemchep.keyguard.common.model.Loadable
+import com.artemchep.keyguard.common.model.MasterKdf
 import com.artemchep.keyguard.common.model.VaultState
+import com.artemchep.keyguard.common.usecase.MeasureMasterKdfUseCase
 import com.artemchep.keyguard.common.util.flow.EventFlow
+import com.artemchep.keyguard.feature.auth.common.TextFieldHandle
 import com.artemchep.keyguard.feature.auth.common.TextFieldModel
 import com.artemchep.keyguard.feature.auth.common.textFieldHandle
 import com.artemchep.keyguard.feature.auth.common.Validated
 import com.artemchep.keyguard.feature.auth.common.util.validatedPassword as validateMasterPassword
 import com.artemchep.keyguard.feature.loading.LoadingTask
 import com.artemchep.keyguard.feature.localization.TextHolder
+import com.artemchep.keyguard.feature.localization.wrap
+import com.artemchep.keyguard.feature.masterkdf.MasterKdfFormHandle
+import com.artemchep.keyguard.feature.masterkdf.masterKdfFormHandle
 import com.artemchep.keyguard.feature.navigation.state.RememberStateFlowScope
 import com.artemchep.keyguard.feature.navigation.state.produceScreenState
 import com.artemchep.keyguard.platform.LeBiometricCipher
 import com.artemchep.keyguard.res.Res
 import com.artemchep.keyguard.res.*
+import com.artemchep.keyguard.ui.FlatItemAction
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,14 +45,32 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.koin.compose.currentKoinScope
 
 private const val DEFAULT_PASSWORD = ""
 private const val DEFAULT_BIOMETRIC = false
+private const val DEFAULT_KDF_EXPANDED = false
+
+private const val KEY_KDF = "kdf"
+private const val KEY_KDF_EXPANDED = "kdf.expanded"
 
 @Composable
 fun setupScreenState(
     createVaultWithMasterPassword: VaultState.Create.WithPassword,
     createVaultWithMasterPasswordAndBiometric: VaultState.Create.WithBiometric?,
+): Loadable<SetupState> = with(currentKoinScope()) {
+    setupScreenState(
+        createVaultWithMasterPassword = createVaultWithMasterPassword,
+        createVaultWithMasterPasswordAndBiometric = createVaultWithMasterPasswordAndBiometric,
+        measureMasterKdf = get(),
+    )
+}
+
+@Composable
+fun setupScreenState(
+    createVaultWithMasterPassword: VaultState.Create.WithPassword,
+    createVaultWithMasterPasswordAndBiometric: VaultState.Create.WithBiometric?,
+    measureMasterKdf: MeasureMasterKdfUseCase,
 ): Loadable<SetupState> = produceScreenState<Loadable<SetupState>>(
     key = "setup",
     initial = Loadable.Loading,
@@ -54,12 +82,14 @@ fun setupScreenState(
     setupStateProducer(
         createVaultWithMasterPassword = createVaultWithMasterPassword,
         createVaultWithMasterPasswordAndBiometric = createVaultWithMasterPasswordAndBiometric,
+        measureMasterKdf = measureMasterKdf,
     )
 }
 
 suspend fun RememberStateFlowScope.setupStateProducer(
     createVaultWithMasterPassword: VaultState.Create.WithPassword,
     createVaultWithMasterPasswordAndBiometric: VaultState.Create.WithBiometric?,
+    measureMasterKdf: MeasureMasterKdfUseCase,
 ): Flow<Loadable<SetupState>> {
     val executor = screenExecutor()
 
@@ -67,6 +97,31 @@ suspend fun RememberStateFlowScope.setupStateProducer(
 
     val biometricSink = mutablePersistedFlow("biometric") { DEFAULT_BIOMETRIC }
     val passwordHandle = textFieldHandle("password", initial = DEFAULT_PASSWORD)
+
+    // Only one key derivation runs at a time: a test does not start
+    // while the vault is being created, and the other way round.
+    val kdfForm = masterKdfFormHandle(
+        prefix = KEY_KDF,
+        initial = MasterKdf.Argon2id.DEFAULT,
+        measureMasterKdf = measureMasterKdf,
+        isBusyFlow = executor.isExecutingFlow,
+    )
+    val kdfExpandedSink = mutablePersistedFlow(KEY_KDF_EXPANDED) { DEFAULT_KDF_EXPANDED }
+    val onKdfExpandedChange: (Boolean) -> Unit = kdfExpandedSink::value::set
+    // The error does not depend on the entered
+    // values, so translate it once.
+    val kdfInvalidText = translate(Res.string.setup_kdf_invalid_text)
+
+    val actions = persistentListOf(
+        FlatItemAction(
+            id = "setup.advanced",
+            icon = Icons.Outlined.Tune,
+            title = Res.string.advanced_options.wrap(),
+            onClick = {
+                onKdfExpandedChange(true)
+            },
+        ),
+    )
 
     // Clear the password field when the screen
     // moves into background. Goes through the command path so the UI
@@ -88,6 +143,12 @@ suspend fun RememberStateFlowScope.setupStateProducer(
             CreateVaultWithBiometric(executor, it)
         }
 
+    val createVaultWithPasswordAction = createVaultWithPasswordAction(
+        createVaultFn = createVaultByMasterPasswordFn,
+        passwordHandle = passwordHandle,
+        kdfForm = kdfForm,
+    )
+
     val biometricStateFlow = biometricStateFlow(
         biometricSink = biometricSink,
         // True if the device is capable of performing a
@@ -99,11 +160,19 @@ suspend fun RememberStateFlowScope.setupStateProducer(
             .map { cell -> cell to validateMasterPassword(cell.text) },
         biometricStateFlow,
         executor.isExecutingFlow,
-    ) { (passwordCell, validatedPassword), biometric, taskIsExecuting ->
+        combine(kdfForm.stateFlow, kdfExpandedSink, ::Pair),
+    ) { (passwordCell, validatedPassword), biometric, taskIsExecuting, (kdf, kdfExpanded) ->
         val validationError = (validatedPassword as? Validated.Failure)?.error
-        val canCreateVault = validationError == null && !taskIsExecuting
+        val canCreateVault = validationError == null &&
+                kdf.kdf != null &&
+                !kdf.test.isRunning &&
+                !taskIsExecuting
         val state = SetupState(
             biometric = biometric,
+            kdf = kdf,
+            kdfExpanded = kdfExpanded,
+            onKdfExpandedChange = onKdfExpandedChange,
+            kdfError = kdfInvalidText.takeIf { kdf.kdf == null },
             password = TextFieldModel.of(
                 cell = passwordCell,
                 handle = passwordHandle,
@@ -113,56 +182,19 @@ suspend fun RememberStateFlowScope.setupStateProducer(
                 showBiometricPromptFlow = biometricPromptSink,
             ),
             isLoading = taskIsExecuting,
+            actions = actions,
             onCreateVault = if (canCreateVault) {
                 // If the biometric is checked & possible, then ask user to
                 // confirm his identity.
                 if (createVaultWithMasterPasswordAndBiometricFn != null && biometric?.checked == true) {
-                    var promptWrapper: Option<BiometricAuthPrompt?> = None
-                    var promptPassword: String? = null
-                    val promptMutex by lazy {
-                        Mutex()
-                    }
-
-                    // An action should trigger the biometric prompt upon
-                    // execution.
-                    fun() {
-                        val password = passwordHandle.sink.value.text
-                        screenScope.launch {
-                            val currentPassword = validateMasterPassword(password)
-                            if (currentPassword !is Validated.Success) return@launch
-                            // Get or create the prompt and remember
-                            // it for the future invocations.
-                            val prompt = promptMutex.withLock {
-                                if (promptPassword != currentPassword.model) {
-                                    promptWrapper = None
-                                    promptPassword = currentPassword.model
-                                }
-                                promptWrapper.getOrElse {
-                                    createPromptOrNull(
-                                        executor = executor,
-                                        createVaultWithMasterPasswordAndBiometricFn = createVaultWithMasterPasswordAndBiometricFn,
-                                        password = currentPassword.model,
-                                    )
-                                }.also {
-                                    promptWrapper = it.some()
-                                }
-                            }
-                            // Send it down the sink
-                            prompt?.let(biometricPromptSink::emit)
-                        }
-                    }
+                    createVaultWithBiometricAction(
+                        createVaultFn = createVaultWithMasterPasswordAndBiometricFn,
+                        passwordHandle = passwordHandle,
+                        kdfForm = kdfForm,
+                        biometricPromptSink = biometricPromptSink,
+                    )
                 } else {
-                    fun() {
-                        // Submit the canonical input even when the UI still
-                        // holds a callback from the previous state emission.
-                        val password = passwordHandle.sink.value.text
-                        screenScope.launch {
-                            val currentPassword = validateMasterPassword(password)
-                            if (currentPassword is Validated.Success) {
-                                createVaultByMasterPasswordFn(currentPassword.model)
-                            }
-                        }
-                    }
+                    createVaultWithPasswordAction
                 }
             } else {
                 null
@@ -172,12 +204,87 @@ suspend fun RememberStateFlowScope.setupStateProducer(
     }
 }
 
+/**
+ * Creates the vault with the password, reading the input when the user
+ * submits: the UI may still hold a callback of an older state.
+ */
+private fun RememberStateFlowScope.createVaultWithPasswordAction(
+    createVaultFn: CreateVaultWithPassword,
+    passwordHandle: TextFieldHandle,
+    kdfForm: MasterKdfFormHandle,
+): () -> Unit = fun() {
+    val password = passwordHandle.sink.value.text
+    val kdf = kdfForm.currentKdf()
+        ?: return
+    screenScope.launch {
+        val currentPassword = validateMasterPassword(password)
+        if (currentPassword !is Validated.Success) return@launch
+        // Only one key derivation runs at a time.
+        if (kdfForm.isTestingFlow.value) return@launch
+        createVaultFn(currentPassword.model, kdf)
+    }
+}
+
+/**
+ * Asks the user to confirm their identity, then creates the vault
+ * with the password and the biometric unlock.
+ */
+private fun RememberStateFlowScope.createVaultWithBiometricAction(
+    createVaultFn: CreateVaultWithBiometric,
+    passwordHandle: TextFieldHandle,
+    kdfForm: MasterKdfFormHandle,
+    biometricPromptSink: EventFlow<BiometricAuthPrompt>,
+): () -> Unit {
+    var promptWrapper: Option<BiometricAuthPrompt?> = None
+    var promptKey: Pair<String, MasterKdf.Argon2id>? = null
+    val promptMutex by lazy {
+        Mutex()
+    }
+
+    // An action should trigger the biometric prompt upon
+    // execution.
+    return fun() {
+        val password = passwordHandle.sink.value.text
+        val kdf = kdfForm.currentKdf()
+            ?: return
+        screenScope.launch {
+            val currentPassword = validateMasterPassword(password)
+            if (currentPassword !is Validated.Success) return@launch
+            // Only one key derivation runs at a time.
+            if (kdfForm.isTestingFlow.value) return@launch
+            // Get or create the prompt and remember
+            // it for the future invocations.
+            val prompt = promptMutex.withLock {
+                val key = currentPassword.model to kdf
+                if (promptKey != key) {
+                    promptWrapper = None
+                    promptKey = key
+                }
+                promptWrapper.getOrElse {
+                    createPromptOrNull(
+                        createVaultWithMasterPasswordAndBiometricFn = createVaultFn,
+                        password = currentPassword.model,
+                        kdf = kdf,
+                    )
+                }.also {
+                    promptWrapper = it.some()
+                }
+            }
+            // Send it down the sink
+            prompt?.let(biometricPromptSink::emit)
+        }
+    }
+}
+
 private suspend fun createPromptOrNull(
-    executor: LoadingTask,
     createVaultWithMasterPasswordAndBiometricFn: CreateVaultWithBiometric,
     password: String,
+    kdf: MasterKdf.Argon2id,
 ): BiometricAuthPrompt? = run {
-    val createVault = { createVaultWithMasterPasswordAndBiometricFn(password) }
+    val executor = createVaultWithMasterPasswordAndBiometricFn.executor
+    val createVault = {
+        createVaultWithMasterPasswordAndBiometricFn(password, kdf)
+    }
     // Creating a cipher may fail with:
     // Fatal Exception:
     //     java.security.ProviderException
@@ -210,8 +317,8 @@ private suspend fun createPromptOrNull(
 }
 
 private open class CreateVaultWithPassword(
-    private val executor: LoadingTask,
-    private val getCreateIo: (String) -> IO<Unit>,
+    val executor: LoadingTask,
+    private val getCreateIo: (String, MasterKdf.Argon2id) -> IO<Unit>,
 ) {
     // Create from vault state options
     constructor(
@@ -222,9 +329,12 @@ private open class CreateVaultWithPassword(
         getCreateIo = options.getCreateIo,
     )
 
-    operator fun invoke(password: String) {
+    operator fun invoke(
+        password: String,
+        kdf: MasterKdf.Argon2id,
+    ) {
         val io = ioEffect {
-            getCreateIo(password).bind()
+            getCreateIo(password, kdf).bind()
         }
         executor.execute(io, password)
     }
@@ -237,7 +347,7 @@ private class CreateVaultWithBiometric(
      * authentication.
      */
     val getCipher: suspend () -> Either<Throwable, LeBiometricCipher>,
-    getCreateIo: (String) -> IO<Unit>,
+    getCreateIo: (String, MasterKdf.Argon2id) -> IO<Unit>,
     val requireConfirmation: Boolean,
 ) : CreateVaultWithPassword(executor, getCreateIo) {
     // Create from vault state options

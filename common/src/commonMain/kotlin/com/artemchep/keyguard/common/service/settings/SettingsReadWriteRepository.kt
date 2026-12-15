@@ -6,13 +6,17 @@ import com.artemchep.keyguard.common.io.IO
 import com.artemchep.keyguard.common.model.AllowScreenshots
 import com.artemchep.keyguard.common.model.AppColors
 import com.artemchep.keyguard.common.model.AppFont
+import com.artemchep.keyguard.common.model.AppReleaseCache
 import com.artemchep.keyguard.common.model.AppTheme
+import com.artemchep.keyguard.common.model.AppUpdateLevel
 import com.artemchep.keyguard.common.model.AppVersionLog
+import com.artemchep.keyguard.common.model.AttachmentsOfflineNetwork
 import com.artemchep.keyguard.common.model.AutotypeSpeed
 import com.artemchep.keyguard.common.model.GpgAgentFilter
 import com.artemchep.keyguard.common.model.GpgKeyserverConfig
 import com.artemchep.keyguard.common.model.NavAnimation
 import com.artemchep.keyguard.common.model.NavItemsConfig
+import com.artemchep.keyguard.common.model.PasskeyRelayServer
 import com.artemchep.keyguard.common.model.SshAgentFilter
 import com.artemchep.keyguard.common.service.agent.AgentApprovalCachePolicy
 import com.artemchep.keyguard.common.service.keyvalue.backup.KeyValueBackupState
@@ -45,6 +49,14 @@ interface SettingsReadWriteRepository : SettingsReadRepository {
         inlineSuggestions: Boolean,
     ): IO<Unit>
 
+    fun setAutofillKeyboardMoveToNextField(
+        moveToNextField: Boolean,
+    ): IO<Unit>
+
+    fun setAutofillKeyboardSwitchBack(
+        switchBack: Boolean,
+    ): IO<Unit>
+
     fun setAutofillManualSelection(
         manualSelection: Boolean,
     ): IO<Unit>
@@ -59,6 +71,10 @@ interface SettingsReadWriteRepository : SettingsReadRepository {
 
     fun setAutofillSaveUri(
         saveUri: Boolean,
+    ): IO<Unit>
+
+    fun setPasskeyRelayServer(
+        server: PasskeyRelayServer?,
     ): IO<Unit>
 
     fun setAdvertisePasskeysSupport(
@@ -125,6 +141,10 @@ interface SettingsReadWriteRepository : SettingsReadRepository {
         checkTwoFA: Boolean,
     ): IO<Unit>
 
+    fun setCheckPinPasswords(
+        checkPinPasswords: Boolean,
+    ): IO<Unit>
+
     fun setCheckPasskeys(
         checkPasskeys: Boolean,
     ): IO<Unit>
@@ -173,6 +193,18 @@ interface SettingsReadWriteRepository : SettingsReadRepository {
         webDavTransactions: Boolean,
     ): IO<Unit>
 
+    fun setAttachmentsOfflineAll(
+        attachmentsOfflineAll: Boolean,
+    ): IO<Unit>
+
+    fun setAttachmentsOfflineMaxSize(
+        maxSize: Long,
+    ): IO<Unit>
+
+    fun setAttachmentsOfflineNetwork(
+        network: AttachmentsOfflineNetwork,
+    ): IO<Unit>
+
     fun setSshAgent(
         sshAgent: Boolean,
     ): IO<Unit>
@@ -205,6 +237,18 @@ interface SettingsReadWriteRepository : SettingsReadRepository {
         gpgAgent: Boolean,
     ): IO<Unit>
 
+    fun setBrowserExtensionEnabled(
+        enabled: Boolean,
+    ): IO<Unit>
+
+    fun setBrowserExtensionWebSocket(
+        enabled: Boolean,
+    ): IO<Unit>
+
+    fun setBrowserExtensionRemovedConnectors(
+        ids: Set<String>,
+    ): IO<Unit>
+
     fun setGpgAgentApprovalWindow(
         duration: Duration,
     ): IO<Unit>
@@ -233,6 +277,14 @@ interface SettingsReadWriteRepository : SettingsReadRepository {
         duration: Duration,
     ): IO<Unit>
 
+    fun setBrowserExtensionApprovalWindow(
+        duration: Duration,
+    ): IO<Unit>
+
+    fun setBrowserExtensionApprovalTimeout(
+        duration: Duration,
+    ): IO<Unit>
+
     fun setGpgAgentDisplayKeyNames(
         displayKeyNames: Boolean,
     ): IO<Unit>
@@ -255,6 +307,26 @@ interface SettingsReadWriteRepository : SettingsReadRepository {
 
     fun setAgentHistoryRetention(
         duration: Duration,
+    ): IO<Unit>
+
+    fun setGeneratorHistoryRetention(
+        duration: Duration,
+    ): IO<Unit>
+
+    fun setAppUpdateLevel(
+        level: AppUpdateLevel,
+    ): IO<Unit>
+
+    fun setAppUpdateDelay(
+        duration: Duration,
+    ): IO<Unit>
+
+    fun setAppUpdateCache(
+        cache: AppReleaseCache?,
+    ): IO<Unit>
+
+    fun setAppUpdateNotifiedTag(
+        tag: String?,
     ): IO<Unit>
 
     fun setGpgKeyserverLastRefresh(
@@ -315,6 +387,10 @@ interface SettingsReadWriteRepository : SettingsReadRepository {
 
     fun setUseExternalBrowser(
         useExternalBrowser: Boolean,
+    ): IO<Unit>
+
+    fun setStartInBackground(
+        startInBackground: Boolean,
     ): IO<Unit>
 
     fun setCloseToTray(

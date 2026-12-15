@@ -3,12 +3,15 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:installLocation="internalOnly">
 
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
     <!--
         Disallow backup.
 
         Most of the data is encrypted with android device key, so if you
         restore a backup you can not decrypt it.
         -->
+    <!-- CredentialManager only opens provider settings on API 34+; no sign-in backend is used. -->
     <application
         android:name=".Main"
         android:enableOnBackInvokedCallback="true"
@@ -19,7 +22,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Keyguard.Splash"
-        tools:ignore="Instantiatable"
+        tools:ignore="CredentialDependency,Instantiatable"
         tools:targetApi="tiramisu">
 
         <provider
