@@ -13,7 +13,8 @@ if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-([0-9]{8})(\.[0-9]+)?$ ]]; then
 fi
 version="${BASH_REMATCH[1]}"
 date="${BASH_REMATCH[2]}"
-if ! date -u -d "$date" +%Y%m%d >/dev/null 2>&1; then
+# Python, not date(1): GNU and BSD (macOS runners) date take different flags.
+if ! python3 -c 'import datetime, sys; datetime.datetime.strptime(sys.argv[1], "%Y%m%d")' "$date" 2>/dev/null; then
   echo "Release tag '$tag' has an invalid date $date." >&2
   exit 1
 fi
