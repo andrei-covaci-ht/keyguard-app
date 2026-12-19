@@ -205,6 +205,7 @@ import com.artemchep.keyguard.provider.bitwarden.usecase.GetUrlOverridesImpl
 import com.artemchep.keyguard.provider.bitwarden.usecase.MergeFolderByIdImpl
 import com.artemchep.keyguard.provider.bitwarden.usecase.MoveCipherToFolderByIdImpl
 import com.artemchep.keyguard.provider.bitwarden.usecase.PatchSendByIdImpl
+import com.artemchep.keyguard.feature.family.FamilyClient
 import com.artemchep.keyguard.provider.bitwarden.usecase.BitwardenAuthRequestClient
 import com.artemchep.keyguard.provider.bitwarden.usecase.RespondToAuthRequestImpl
 import com.artemchep.keyguard.provider.bitwarden.usecase.PutAccountColorByIdImpl
@@ -453,6 +454,8 @@ internal class VaultOperationsModule {
                     getFingerprint = get(),
                 )
             } bind GetFingerprintByAccount::class
+
+            scoped<FamilyClient>()
 
             scoped<BitwardenAuthRequestClient>() bind AuthRequestRemoteDataSource::class
 
