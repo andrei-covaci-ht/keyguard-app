@@ -107,6 +107,7 @@ import com.artemchep.keyguard.feature.home.vault.model.VaultViewItem
 import com.artemchep.keyguard.feature.home.vault.model.Visibility
 import com.artemchep.keyguard.feature.home.vault.model.transformShapes
 import com.artemchep.keyguard.feature.home.vault.organizations.OrganizationsRoute
+import com.artemchep.keyguard.feature.family.FamilyRoute
 import com.artemchep.keyguard.feature.home.vault.organizations.OrganizationsRouteFactory
 import com.artemchep.keyguard.feature.home.vault.util.emitWithSection
 import com.artemchep.keyguard.feature.imports.ImportRoute
@@ -1007,6 +1008,23 @@ private fun buildItemsFlow(
             },
         )
         emit(ff3)
+        val webVault = account?.webVaultUrl
+        if (!CurrentPlatform.hasWatch() && account != null && webVault != null &&
+            webVault.startsWith("https://") && !account.host.endsWith(".bitwarden.com") &&
+            !account.host.endsWith(".bitwarden.eu")
+        ) {
+            emit(
+                VaultViewItem.Action(
+                    id = "family",
+                    title = scope.translate(Res.string.family_title),
+                    leading = { Icon(Icons.Outlined.KeyguardOrganization, null) },
+                    trailing = { ChevronIcon() },
+                    onClick = {
+                        scope.navigate(NavigationIntent.NavigateToRoute(FamilyRoute(accountId, webVault)))
+                    },
+                ),
+            )
+        }
     }
     if (!CurrentPlatform.hasWatch()) {
         val watchtowerSectionItem = VaultViewItem.Section(
